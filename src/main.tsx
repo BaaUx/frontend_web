@@ -1,0 +1,34 @@
+import { App } from "@/App";
+import { AuthProvider } from "@/context/AuthContext";
+import { CustomerAuthProvider } from "@/context/CustomerAuthContext";
+import { SuperAdminProvider } from "@/context/SuperAdminContext";
+import { ThemeProvider, useTheme } from "@/context/ThemeContext";
+import "@/index.css";
+import { createRoot } from "react-dom/client";
+import { Toaster } from "sonner";
+
+function ToastHost() {
+  const { theme } = useTheme();
+  return (
+    <Toaster
+      theme={theme}
+      position="top-right"
+      richColors
+      closeButton
+      toastOptions={{ className: "font-sans" }}
+    />
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <ThemeProvider>
+    <AuthProvider>
+      <CustomerAuthProvider>
+      <SuperAdminProvider>
+        <App />
+        <ToastHost />
+      </SuperAdminProvider>
+      </CustomerAuthProvider>
+    </AuthProvider>
+  </ThemeProvider>,
+);
