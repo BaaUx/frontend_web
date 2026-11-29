@@ -1,5 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
+import { AnimatedSpheres } from "@/components/public/AnimatedSpheres";
 import { OfferCard } from "@/components/public/OfferCard";
+import { PulseMockup } from "@/components/public/PulseMockup";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -60,13 +62,10 @@ export function LandingPage() {
   const reduceMotion = useReducedMotion();
 
   return (
-    <div className="overflow-hidden">
+    <div className="overflow-hidden" id="inicio">
       {/* Hero */}
       <section className="relative">
-        <div className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -left-40 -top-20 h-[420px] w-[420px] rounded-full bg-brand-200/50 blur-3xl dark:bg-brand-900/25" />
-          <div className="absolute right-0 top-10 h-[360px] w-[360px] rounded-full bg-lime-200/50 blur-3xl dark:bg-lime-900/15" />
-        </div>
+        <AnimatedSpheres />
 
         <div className="mx-auto grid max-w-7xl gap-12 px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8 lg:px-8 lg:pb-28">
           <motion.div initial={reduceMotion ? false : "hidden"} animate="visible" variants={stagger}>
@@ -78,7 +77,7 @@ export function LandingPage() {
               Ofertas cerca de tu colonia
             </motion.div>
 
-            <motion.h1 variants={fadeUp} className="mt-5 font-display text-[38px] font-extrabold leading-[1.05] tracking-[-0.03em] text-stone-900 dark:text-white sm:text-[52px] lg:text-[58px]">
+            <motion.h1 variants={fadeUp} className="mt-5 font-display text-[38px] font-black uppercase leading-[1.05] tracking-[-0.03em] text-stone-900 dark:text-white sm:text-[52px] lg:text-[58px]">
               Ofertas flash
               <br />
               <span className="text-brand-600 dark:text-brand-400">cerca de ti.</span>
@@ -114,9 +113,10 @@ export function LandingPage() {
             initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-            className="relative mx-auto w-full max-w-[440px] py-9 pb-16"
+            className="mx-auto w-full max-w-[440px] py-9 pb-16"
           >
-            <div className="absolute -top-1 right-2 z-20 hidden rotate-6 rounded-2xl border border-white/60 bg-white/80 p-3 shadow-soft backdrop-blur dark:border-stone-700 dark:bg-stone-900/80 sm:block">
+            <PulseMockup>
+            <div data-pulse className="absolute -top-1 right-2 z-20 hidden rotate-6 rounded-2xl border border-white/60 bg-white/80 p-3 shadow-soft backdrop-blur dark:border-stone-700 dark:bg-stone-900/80 sm:block">
               <div className="flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
                   <CheckCircle2 className="h-4 w-4" />
@@ -128,7 +128,7 @@ export function LandingPage() {
               </div>
             </div>
 
-            <div className="absolute bottom-1 left-0 z-20 hidden -rotate-3 rounded-2xl border border-white/60 bg-white/90 p-3 shadow-soft backdrop-blur dark:border-stone-700 dark:bg-stone-900/90 sm:block">
+            <div data-pulse className="absolute bottom-1 left-0 z-20 hidden -rotate-3 rounded-2xl border border-white/60 bg-white/90 p-3 shadow-soft backdrop-blur dark:border-stone-700 dark:bg-stone-900/90 sm:block">
               <div className="flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
                   <QrCode className="h-4 w-4" />
@@ -140,7 +140,7 @@ export function LandingPage() {
               </div>
             </div>
 
-            <div className="relative rounded-[28px] border border-stone-200/80 bg-white p-3 shadow-lift dark:border-stone-700 dark:bg-stone-900">
+            <div data-pulse className="relative rounded-[28px] border border-stone-200/80 bg-white p-3 shadow-lift dark:border-stone-700 dark:bg-stone-900">
               <div className="overflow-hidden rounded-[20px] bg-gradient-to-br from-amber-50 to-orange-100 dark:from-stone-800 dark:to-stone-800">
                 <div className="relative">
                   <img src="/demo/mango.svg" alt="Mangos de temporada" className="aspect-[4/3] w-full object-cover" />
@@ -151,11 +151,11 @@ export function LandingPage() {
                   <div className="flex items-center gap-1.5 text-[11px] font-medium text-stone-500 dark:text-stone-400">
                     <Store className="h-3.5 w-3.5" /> Frutería La Huerta <span>·</span> <MapPin className="h-3 w-3" /> Centro
                   </div>
-                  <h3 className="mt-1 font-display text-lg font-bold leading-tight">Mango Ataulfo de temporada · 2 kg</h3>
+                  <h3 className="mt-1 font-display text-lg font-black leading-tight">Mango Ataulfo de temporada · 2 kg</h3>
                   <div className="mt-3 flex items-end justify-between">
                     <div>
                       <div className="flex items-baseline gap-2">
-                        <span className="font-display text-2xl font-extrabold">$45</span>
+                        <span className="font-display text-2xl font-black">$45</span>
                         <span className="text-sm text-stone-400 line-through">$70</span>
                       </div>
                       <p className="text-[11px] text-stone-500 dark:text-stone-400">15 unidades disponibles</p>
@@ -167,6 +167,7 @@ export function LandingPage() {
                 </div>
               </div>
             </div>
+            </PulseMockup>
           </motion.div>
         </div>
       </section>
@@ -177,7 +178,7 @@ export function LandingPage() {
           <motion.div variants={fadeUp} className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <Badge variant="success" dot>Ofertas activas ahora</Badge>
-              <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight">Lo que se está vendiendo <br /> cerca de ti.</h2>
+              <h2 className="mt-4 font-display text-3xl font-black uppercase tracking-tight">Lo que se está vendiendo <br /> cerca de ti.</h2>
             </div>
             <Link to="/ofertas">
               <Button variant="outline" className="gap-2">Explorar todas <ArrowRight className="h-4 w-4" /></Button>
@@ -197,12 +198,12 @@ export function LandingPage() {
       </section>
 
       {/* How it works */}
-      <section className="border-y border-stone-200/70 bg-white py-20 dark:border-stone-800 dark:bg-stone-900/40">
+      <section id="como-funciona" className="border-y border-stone-200/70 bg-white py-20 dark:border-stone-800 dark:bg-stone-900/40">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <motion.div initial={reduceMotion ? false : "hidden"} whileInView="visible" viewport={{ once: true, amount: 0.2 }} variants={stagger}>
             <motion.div variants={fadeUp} className="max-w-2xl">
               <Badge variant="brand">Cómo funciona</Badge>
-              <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Apartar una oferta es muy sencillo.</h2>
+              <h2 className="mt-4 font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">Apartar una oferta es muy sencillo.</h2>
               <p className="mt-3 text-[15px] leading-relaxed text-stone-600 dark:text-stone-400">Sin instalar aplicaciones ni crear cuenta. Tú eliges, apartas y recoges.</p>
             </motion.div>
             <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -212,7 +213,7 @@ export function LandingPage() {
                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm dark:bg-stone-900 dark:text-brand-400">
                       <step.icon className="h-5 w-5" />
                     </span>
-                    <span className="font-display text-2xl font-extrabold text-stone-200 dark:text-stone-800">0{index + 1}</span>
+                    <span className="font-display text-2xl font-black text-stone-200 dark:text-stone-800">0{index + 1}</span>
                   </div>
                   <h3 className="mt-4 font-display text-base font-semibold">{step.title}</h3>
                   <p className="mt-1.5 text-[13px] leading-relaxed text-stone-500 dark:text-stone-400">{step.description}</p>
@@ -228,7 +229,7 @@ export function LandingPage() {
         <motion.div initial={reduceMotion ? false : "hidden"} whileInView="visible" viewport={{ once: true, amount: 0.2 }} variants={stagger}>
           <motion.div variants={fadeUp} className="max-w-2xl">
             <Badge variant="brand">Beneficios</Badge>
-            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">¿Por qué usar baaUx?</h2>
+            <h2 className="mt-4 font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">¿Por qué usar baaUx?</h2>
           </motion.div>
           <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
             {benefits.map((item) => (
@@ -249,7 +250,7 @@ export function LandingPage() {
         <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
           <motion.div initial={reduceMotion ? false : "hidden"} whileInView="visible" viewport={{ once: true, amount: 0.2 }} variants={fadeUp}>
             <Badge variant="brand">Preguntas frecuentes</Badge>
-            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight">Lo que suelen preguntar los clientes.</h2>
+            <h2 className="mt-4 font-display text-3xl font-black uppercase tracking-tight">Lo que suelen preguntar los clientes.</h2>
             <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">¿Tienes otra duda? Escríbenos a hola@baaux.app.</p>
           </motion.div>
           <div className="divide-y divide-stone-200 dark:divide-stone-800">
@@ -275,7 +276,7 @@ export function LandingPage() {
           </div>
           <div className="relative mx-auto max-w-2xl text-center">
             <span className="inline-flex rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-brand-100">¿Tienes un comercio?</span>
-            <h2 className="mt-4 font-display text-2xl font-bold text-white sm:text-3xl">Lleva tu negocio a más personas.</h2>
+            <h2 className="mt-4 font-display text-2xl font-black uppercase text-white sm:text-3xl">Lleva tu negocio a más personas.</h2>
             <p className="mt-3 text-sm leading-relaxed text-stone-300 sm:text-base">Publica tus ofertas, conecta con nuevos clientes y comienza a usar baaUx hoy mismo.</p>
             <div className="mt-7">
               <Link to="/comercios"><Button size="lg" className="w-full gap-2 bg-white text-brand-800 hover:bg-brand-50 sm:w-auto">Conoce baaUx para comercios <ArrowRight className="h-4 w-4" /></Button></Link>

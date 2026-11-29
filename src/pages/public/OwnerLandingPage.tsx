@@ -1,4 +1,6 @@
+import { AnimatedSpheres } from "@/components/public/AnimatedSpheres";
 import { OfferCard } from "@/components/public/OfferCard";
+import { PulseMockup } from "@/components/public/PulseMockup";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { CommercialSection } from "@/components/public/CommercialSection";
@@ -129,14 +131,10 @@ export function OwnerLandingPage() {
   const publicOfferUrl = `${window.location.origin}/ofertas/mango-ataulfo`;
 
   return (
-    <div className="overflow-hidden">
+    <div className="overflow-hidden" id="inicio">
       {/* Hero */}
       <section className="relative">
-        <div className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -left-40 -top-20 h-[420px] w-[420px] rounded-full bg-brand-200/50 blur-3xl dark:bg-brand-900/25" />
-          <div className="absolute right-0 top-10 h-[360px] w-[360px] rounded-full bg-lime-200/50 blur-3xl dark:bg-lime-900/15" />
-          <div className="absolute bottom-0 left-1/3 h-[300px] w-[300px] rounded-full bg-amber-100/60 blur-3xl dark:bg-amber-900/10" />
-        </div>
+        <AnimatedSpheres />
 
         <div className="mx-auto grid max-w-7xl gap-12 px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8 lg:px-8 lg:pb-28">
           <div className="animate-slide-up">
@@ -156,7 +154,7 @@ export function OwnerLandingPage() {
               Piloto local en Mérida, Yucatán
             </div>
 
-            <h1 className="mt-5 font-display text-[38px] font-extrabold leading-[1.05] tracking-[-0.03em] text-stone-900 dark:text-white sm:text-[52px] lg:text-[58px]">
+            <h1 className="mt-5 font-display text-[38px] font-black uppercase leading-[1.05] tracking-[-0.03em] text-stone-900 dark:text-white sm:text-[52px] lg:text-[58px]">
               Vende hoy lo que
               <br />
               mañana <span className="text-brand-600 dark:text-brand-400">pierde valor.</span>
@@ -200,8 +198,9 @@ export function OwnerLandingPage() {
           </div>
 
           {/* Hero mockup */}
-          <div className="relative mx-auto w-full max-w-[440px] animate-scale-in py-9 pb-16">
-            <div className="absolute -top-1 right-2 z-20 hidden rotate-6 rounded-2xl border border-white/60 bg-white/80 p-3 shadow-soft backdrop-blur dark:border-stone-700 dark:bg-stone-900/80 sm:block">
+          <div className="mx-auto w-full max-w-[440px] animate-scale-in py-9 pb-16">
+            <PulseMockup>
+            <div data-pulse className="absolute -top-1 right-2 z-20 hidden rotate-6 rounded-2xl border border-white/60 bg-white/80 p-3 shadow-soft backdrop-blur dark:border-stone-700 dark:bg-stone-900/80 sm:block">
               <div className="flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
                   <BadgeCheck className="h-4 w-4" />
@@ -213,7 +212,7 @@ export function OwnerLandingPage() {
               </div>
             </div>
 
-            <div className="absolute bottom-1 left-0 z-20 hidden -rotate-3 rounded-2xl border border-white/60 bg-white/90 p-3 shadow-soft backdrop-blur dark:border-stone-700 dark:bg-stone-900/90 sm:block">
+            <div data-pulse className="absolute bottom-1 left-0 z-20 hidden -rotate-3 rounded-2xl border border-white/60 bg-white/90 p-3 shadow-soft backdrop-blur dark:border-stone-700 dark:bg-stone-900/90 sm:block">
               <div className="flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
                   <Wallet className="h-4 w-4" />
@@ -225,7 +224,7 @@ export function OwnerLandingPage() {
               </div>
             </div>
 
-            <div className="relative rounded-[28px] border border-stone-200/80 bg-white p-3 shadow-lift dark:border-stone-700 dark:bg-stone-900">
+            <div data-pulse className="relative rounded-[28px] border border-stone-200/80 bg-white p-3 shadow-lift dark:border-stone-700 dark:bg-stone-900">
               <div className="overflow-hidden rounded-[20px] bg-gradient-to-br from-amber-50 to-orange-100 dark:from-stone-800 dark:to-stone-800">
                 <div className="relative">
                   <img
@@ -246,13 +245,13 @@ export function OwnerLandingPage() {
                     <span>·</span>
                     <MapPin className="h-3 w-3" /> Centro
                   </div>
-                  <h3 className="mt-1 font-display text-lg font-bold leading-tight">
+                  <h3 className="mt-1 font-display text-lg font-black leading-tight">
                     Mango Ataulfo de temporada · 2 kg
                   </h3>
                   <div className="mt-3 flex items-end justify-between">
                     <div>
                       <div className="flex items-baseline gap-2">
-                        <span className="font-display text-2xl font-extrabold">$45</span>
+                        <span className="font-display text-2xl font-black">$45</span>
                         <span className="text-sm text-stone-400 line-through">$70</span>
                       </div>
                       <p className="text-[11px] text-stone-500 dark:text-stone-400">
@@ -280,6 +279,7 @@ export function OwnerLandingPage() {
                 </span>
               </div>
             </div>
+            </PulseMockup>
           </div>
         </div>
 
@@ -292,7 +292,7 @@ export function OwnerLandingPage() {
               { value: "100%", label: "recogida en tienda" },
             ].map((item) => (
               <div key={item.label} className="px-4 py-5 first:pl-0 last:pr-0 lg:px-6">
-                <p className="font-display text-xl font-extrabold text-stone-900 dark:text-white">
+                <p className="font-display text-xl font-black text-stone-900 dark:text-white">
                   {item.value}
                 </p>
                 <p className="mt-0.5 text-[11px] leading-snug text-stone-500 dark:text-stone-400">
@@ -308,7 +308,7 @@ export function OwnerLandingPage() {
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
           <Badge variant="brand">El problema</Badge>
-          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+          <h2 className="mt-4 font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">
             El problema no es vender.
             <br />
             Es vender <span className="text-brand-600 dark:text-brand-400">a tiempo.</span>
@@ -339,7 +339,7 @@ export function OwnerLandingPage() {
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-2xl">
               <Badge variant="brand">Flujo de 4 pasos</Badge>
-              <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+              <h2 className="mt-4 font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">
                 De la merma a la reserva,
                 <br /> sin salir del mostrador.
               </h2>
@@ -357,7 +357,7 @@ export function OwnerLandingPage() {
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm dark:bg-stone-900 dark:text-brand-400">
                     <step.icon className="h-5 w-5" />
                   </span>
-                  <span className="font-display text-2xl font-extrabold text-stone-200 dark:text-stone-800">
+                  <span className="font-display text-2xl font-black text-stone-200 dark:text-stone-800">
                     0{index + 1}
                   </span>
                 </div>
@@ -378,7 +378,7 @@ export function OwnerLandingPage() {
             <Badge variant="success" dot>
               Ofertas activas ahora
             </Badge>
-            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight">
+            <h2 className="mt-4 font-display text-3xl font-black uppercase tracking-tight">
               Lo que se está vendiendo
               <br /> cerca de ti.
             </h2>
@@ -418,7 +418,7 @@ export function OwnerLandingPage() {
             <span className="inline-flex rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-brand-100">
               Para el comercio
             </span>
-            <h2 className="mt-5 font-display text-2xl font-bold text-white sm:text-3xl">
+            <h2 className="mt-5 font-display text-2xl font-black uppercase text-white sm:text-3xl">
               Recupera dinero que ya diste por perdido.
             </h2>
             <ul className="mt-6 space-y-3">
@@ -445,7 +445,7 @@ export function OwnerLandingPage() {
             <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
               Para el cliente
             </span>
-            <h2 className="mt-5 font-display text-2xl font-bold sm:text-3xl">
+            <h2 className="mt-5 font-display text-2xl font-black uppercase sm:text-3xl">
               Buenos precios, a la vuelta de la esquina.
             </h2>
             <ul className="mt-6 space-y-3">
@@ -481,7 +481,7 @@ export function OwnerLandingPage() {
             <span className="inline-flex rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-brand-100">
               ¿Tienes un comercio?
             </span>
-            <h2 className="mt-4 font-display text-2xl font-bold text-white sm:text-3xl">
+            <h2 className="mt-4 font-display text-2xl font-black uppercase text-white sm:text-3xl">
               Publica tus ofertas y recupera lo que se pierde.
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-stone-300 sm:text-base">
@@ -515,7 +515,7 @@ export function OwnerLandingPage() {
         <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
           <div>
             <Badge variant="brand">Preguntas frecuentes</Badge>
-            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight">
+            <h2 className="mt-4 font-display text-3xl font-black uppercase tracking-tight">
               Lo que suelen preguntar antes de empezar.
             </h2>
             <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">
@@ -540,6 +540,35 @@ export function OwnerLandingPage() {
         </div>
       </section>
 
+      {/* Contacto */}
+      <section id="contacto" className="border-t border-stone-200/70 bg-white py-20 dark:border-stone-800 dark:bg-stone-900/40">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <Badge variant="brand">Contacto</Badge>
+            <h2 className="mt-4 font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">
+              Hablemos de tu comercio.
+            </h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-stone-600 dark:text-stone-400">
+              Escríbenos y te ayudamos a publicar tus primeras ofertas en minutos.
+            </p>
+          </div>
+          <div className="mt-8 grid gap-4 sm:grid-cols-3">
+            <div className="surface p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Correo</p>
+              <p className="mt-1 font-display text-base font-bold text-stone-900 dark:text-white">hola@baaux.app</p>
+            </div>
+            <div className="surface p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Ubicación</p>
+              <p className="mt-1 font-display text-base font-bold text-stone-900 dark:text-white">Mérida, Yucatán</p>
+            </div>
+            <div className="surface p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Horario</p>
+              <p className="mt-1 font-display text-base font-bold text-stone-900 dark:text-white">Lun–Sáb · 9:00–19:00</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Final CTA */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="relative overflow-hidden rounded-3xl bg-stone-900 px-6 py-12 text-center dark:bg-stone-900 sm:px-12 sm:py-16">
@@ -549,7 +578,7 @@ export function OwnerLandingPage() {
           </div>
           <div className="relative mx-auto max-w-2xl">
             <LogoMark className="mx-auto h-12 w-12" />
-            <h2 className="mt-5 font-display text-3xl font-extrabold text-white sm:text-4xl">
+            <h2 className="mt-5 font-display text-3xl font-black uppercase text-white sm:text-4xl">
               Encuentra tu próxima oferta hoy.
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-stone-300 sm:text-base">

@@ -4,21 +4,11 @@ import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { cn } from "@/lib/utils";
 import { ArrowRight, LayoutDashboard, Menu, Moon, Sun, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 
-const links = [
-  { to: "/ofertas", label: "Explorar ofertas" },
-  { to: "/#como-funciona", label: "Cómo funciona" },
-];
-
-const customerLinks = [
-  { to: "/mi-tienda", label: "Inicio" },
-  { to: "/mi-cuenta?tab=pedidos", label: "Mis pedidos" },
-  { to: "/mi-cuenta?tab=puntos", label: "Mis puntos" },
-  { to: "/mi-cuenta?tab=perfil", label: "Mi perfil" },
-];
+type NavLink = { id: string; label: string; to: string; hash?: string; state?: { flow: string } };
 
 export function PublicNavbar() {
   const { isAuthenticated } = useAuth();
@@ -26,44 +16,129 @@ export function PublicNavbar() {
   const { theme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const location = useLocation();
-  const isBusinessContext = location.pathname.startsWith("/comercios");
+  // Keep the comercio flow on shared pages such as /quienes-somos.
+  const businessState = (location.state as { flow?: string } | null)?.flow === "comercio";
+  const isBusinessContext = location.pathname.startsWith("/comercios") || businessState;
+  const isLanding = location.pathname === "/" || location.pathname === "/comercios";
   const loginPath = isBusinessContext ? "/login" : "/cliente/login";
   const registerPath = isBusinessContext ? "/registro" : "/cliente/registro";
-  const isLinkActive = (to: string) => {
-    const [path, query] = to.split("?");
-    if (location.pathname !== path) return false;
-    return !query || location.search.includes(query);
+
+  const landingLinks: NavLink[] = isBusinessContext
+    ? [
+        { id: "inicio", label: "Inicio", to: "/comercios", hash: "#inicio" },
+        { id: "como-funciona", label: "Cómo funciona", to: "/comercios#como-funciona" },
+        { id: "precios", label: "Precios", to: "/comercios#precios" },
+        { id: "contacto", label: "Contacto", to: "/comercios#contacto" },
+        { id: "quienes-somos", label: "Quiénes somos", to: "/quienes-somos", state: { flow: "comercio" } },
+      ]
+    : [
+        { id: "inicio", label: "Inicio", to: "/", hash: "#inicio" },
+        { id: "como-funciona", label: "Cómo funciona", to: "/#como-funciona" },
+        { id: "quienes-somos", label: "Quiénes somos", to: "/quienes-somos", state: { flow: "cliente" } },
+      ];
+
+  const customerLinks: NavLink[] = [
+    { id: "mi-tienda", label: "Inicio", to: "/mi-tienda" },
+    { id: "pedidos", label: "Mis pedidos", to: "/mi-cuenta?tab=pedidos" },
+    { id: "puntos", label: "Mis puntos", to: "/mi-cuenta?tab=puntos" },
+    { id: "perfil", label: "Mi perfil", to: "/mi-cuenta?tab=perfil" },
+  ];
+
+  // Mismo menú en toda la zona pública (landings, quiénes somos, ofertas…).
+  const activeLinks: NavLink[] = isCustomer ? customerLinks : landingLinks;
+
+  const [activeId, setActiveId] = useState<string>(isLanding ? "inicio" : "");
+
+  // active by route for non-section links
+  useEffect(() => {
+    if (location.pathname === "/quienes-somos") {
+      setActiveId("quienes-somos");
+      return;
+    }
+    if (!isLanding) {
+      setActiveId("");
+      return;
+    }
+    // reset on landing entry
+    if (location.hash) {
+      const id = location.hash.replace("#", "");
+      if (landingLinks.some((l) => l.id === id)) setActiveId(id);
+    } else {
+      setActiveId("inicio");
+    }
+  }, [location.pathname, location.hash, isLanding]);
+
+  // IntersectionObserver for section tracking on landings
+  useEffect(() => {
+    if (!isLanding) return;
+    const ids = landingLinks.map((l) => l.id).filter((id) => id !== "quienes-somos");
+    const topMarker = document.createElement("div");
+    topMarker.id = "__inicio_marker__";
+    topMarker.style.position = "absolute";
+    topMarker.style.top = "0";
+    topMarker.style.height = "1px";
+    document.body.prepend(topMarker);
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length === 0) return;
+        const id = visible[0].target.id === "__inicio_marker__" ? "inicio" : visible[0].target.id;
+        if (id) setActiveId(id);
+      },
+      { rootMargin: "-40% 0px -55% 0px", threshold: 0 },
+    );
+    observer.observe(topMarker);
+    ids.forEach((id) => {
+      if (id === "inicio") return;
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => {
+      observer.disconnect();
+      topMarker.remove();
+    };
+  }, [isLanding, location.pathname]);
+
+  const isLinkActive = (link: NavLink) => link.id === activeId;
+
+  const handleNavClick = (link: NavLink) => {
+    setOpen(false);
+    if (link.hash && location.pathname === (isBusinessContext ? "/comercios" : "/")) {
+      const id = link.hash.replace("#", "");
+      if (id === "inicio") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+      }
+    }
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-stone-200/70 bg-stone-50/85 backdrop-blur-xl dark:border-stone-800/80 dark:bg-stone-950/80">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link to="/" aria-label="baaUx, inicio" className="shrink-0">
+    <header className="border-b border-stone-200/60 bg-white/80 backdrop-blur-md dark:border-stone-800 dark:bg-stone-950/80">
+      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link to="/" aria-label="baaUx, inicio" className="flex shrink-0 items-center">
           <Logo />
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex">
-          {(isCustomer ? customerLinks : links).map((link) => {
-            const active = isLinkActive(link.to);
+          {activeLinks.map((link) => {
+            const active = isLinkActive(link);
             return (
               <Link
                 key={link.label}
                 to={link.to}
+                state={link.state}
+                onClick={() => handleNavClick(link)}
                 className={cn(
-                  "group relative rounded-lg px-3 py-2 text-sm font-medium transition-all duration-300",
+                  "group relative rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200",
                   active
-                    ? "text-brand-700 dark:text-brand-300"
-                    : "text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white",
+                    ? "text-brand-700 dark:text-brand-400"
+                    : "text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white",
                 )}
               >
                 <span className="relative z-10">{link.label}</span>
-                <span
-                  className={cn(
-                    "absolute inset-x-2 -bottom-0.5 h-0.5 origin-center rounded-full bg-gradient-to-r from-brand-500 to-lime-500 transition-transform duration-300",
-                    active ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100",
-                  )}
-                />
-                {active && <span className="absolute inset-0 -z-0 rounded-lg bg-brand-50/80 dark:bg-brand-500/10" />}
+                {active && <span className="absolute inset-x-2 -bottom-1 h-0.5 rounded-full bg-brand-600 dark:bg-brand-400" />}
               </Link>
             );
           })}
@@ -71,17 +146,17 @@ export function PublicNavbar() {
 
         <div className="flex items-center gap-1.5">
           <button
-            type="button"
-            onClick={toggleTheme}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-stone-500 transition hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-white"
-            aria-label={theme === "dark" ? "Activar modo claro" : "Activar modo oscuro"}
-          >
-            {theme === "dark" ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
-          </button>
+              type="button"
+              onClick={toggleTheme}
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-stone-500 transition hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-white"
+              aria-label={theme === "dark" ? "Activar modo claro" : "Activar modo oscuro"}
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
 
           {isAuthenticated ? (
             <Link to="/app" className="hidden sm:block">
-              <Button size="sm" className="gap-1.5">
+              <Button size="sm" variant="secondary" className="gap-1.5 rounded-full">
                 Ir al panel <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
@@ -93,7 +168,9 @@ export function PublicNavbar() {
                 </Button>
               </Link>
               <Link to={registerPath}>
-                <Button size="sm">Crear cuenta</Button>
+                <Button size="sm" className="rounded-full">
+                  Crear cuenta
+                </Button>
               </Link>
             </div>
           )}
@@ -105,28 +182,29 @@ export function PublicNavbar() {
             aria-label="Abrir menú"
             aria-expanded={open}
           >
-            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
         </div>
       </div>
 
       <div
         className={cn(
-          "grid overflow-hidden border-t border-stone-200/70 transition-all duration-300 dark:border-stone-800 md:hidden",
+          "mx-auto grid max-w-7xl overflow-hidden rounded-2xl border border-stone-200 bg-white transition-all duration-300 md:hidden dark:border-stone-800 dark:bg-stone-950",
           open ? "max-h-96 opacity-100" : "max-h-0 border-transparent opacity-0",
         )}
       >
-        <div className="space-y-1 px-4 py-3">
-          {(isCustomer ? customerLinks : links).map((link) => (
+        <div className="space-y-1 px-3 py-3">
+          {activeLinks.map((link) => (
             <Link
               key={link.label}
               to={link.to}
-              onClick={() => setOpen(false)}
+              state={link.state}
+              onClick={() => handleNavClick(link)}
               className={cn(
-                "block rounded-lg px-3 py-2.5 text-sm font-medium transition",
-                isLinkActive(link.to)
-                  ? "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300"
-                  : "text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800",
+                "block rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                isLinkActive(link)
+                  ? "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-400"
+                  : "text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white",
               )}
             >
               {link.label}
@@ -135,7 +213,7 @@ export function PublicNavbar() {
           <div className="flex flex-col gap-2 border-t border-stone-200 pt-3 dark:border-stone-800">
             {isAuthenticated ? (
               <Link to="/app" onClick={() => setOpen(false)}>
-                <Button className="w-full gap-2">
+                <Button className="w-full gap-2 rounded-full">
                   <LayoutDashboard className="h-4 w-4" /> Ir al panel
                 </Button>
               </Link>
@@ -147,7 +225,7 @@ export function PublicNavbar() {
                   </Button>
                 </Link>
                 <Link to={registerPath} onClick={() => setOpen(false)}>
-                  <Button className="w-full">Crear cuenta gratis</Button>
+                  <Button className="w-full rounded-full">Crear cuenta</Button>
                 </Link>
               </>
             )}

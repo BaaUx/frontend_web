@@ -2,6 +2,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { ScrollToTop } from "@/components/layout/ScrollToTop";
+import { LogoIntro } from "@/components/ui/LogoIntro";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import { RegisterPage } from "@/pages/auth/RegisterPage";
 import { CustomerLoginPage } from "@/pages/auth/CustomerLoginPage";
@@ -21,6 +22,7 @@ import { AdminPage } from "@/pages/app/AdminPage";
 import { ValidatePage } from "@/pages/app/ValidatePage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { BusinessPage } from "@/pages/public/BusinessPage";
+import { AboutPage } from "@/pages/public/AboutPage";
 import { ExplorePage } from "@/pages/public/ExplorePage";
 import { LandingPage } from "@/pages/public/LandingPage";
 import { OwnerLandingPage } from "@/pages/public/OwnerLandingPage";
@@ -31,6 +33,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 export function App() {
   return (
     <BrowserRouter>
+      <LogoIntro />
       <ScrollToTop />
       <Routes>
         <Route element={<PublicLayout />}>
@@ -42,7 +45,7 @@ export function App() {
           <Route path="/reserva" element={<ReservationPage />} />
           <Route path="/reserva/:code" element={<ReservationPage />} />
           <Route path="/mi-cuenta" element={<CustomerAccountPage />} />
-          <Route path="/mi-tienda" element={<ExplorePage />} />
+          <Route path="/quienes-somos" element={<AboutPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
 

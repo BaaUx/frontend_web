@@ -61,6 +61,15 @@
 }
 
 @layer components {
+  .pulse-scene [data-pulse] {
+    outline: none;
+  }
+
+  .pulse-scene[data-keyboard="true"]:focus-visible [data-pulse][data-selected="true"] {
+    outline: 2px solid #10b981;
+    outline-offset: 4px;
+  }
+
   .surface {
     @apply rounded-2xl border border-stone-200/80 bg-white shadow-sm dark:border-stone-800 dark:bg-stone-900;
   }
