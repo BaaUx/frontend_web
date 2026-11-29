@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" aria-label="baaUx">
+  <defs>
+    <linearGradient id="bx-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#059669" />
+      <stop offset="1" stop-color="#65A30D" />
+    </linearGradient>
+    <linearGradient id="bx-flash" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FACC15" />
+      <stop offset="1" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#bx-bg)" />
+  <path d="M16 26h32l-3.6 18.4A6 6 0 0 1 38.5 49H25.5a6 6 0 0 1-5.9-4.6L16 26Z" fill="#ECFCCB" />
+  <path d="M22 26v-4a10 10 0 0 1 20 0v4" stroke="#ECFCCB" stroke-width="3.2" stroke-linecap="round" fill="none" />
+  <path d="M34 16l-6 11h5l-3 9 9-12h-5l4-8Z" fill="url(#bx-flash)" stroke="#7C2D12" stroke-width="0.6" stroke-linejoin="round" />
+  <path d="M24 40h16" stroke="#65A30D" stroke-width="2.6" stroke-linecap="round" />
+</svg>
