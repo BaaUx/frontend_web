@@ -1,15 +1,15 @@
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
-import { Input, Select, Textarea } from "@/components/ui/Input";
+import { Input, Textarea } from "@/components/ui/Input";
 import { useCountdown } from "@/hooks/useApi";
-import { errorMessage, money, toDateInputValue, whatsappLink } from "@/lib/utils";
+import { errorMessage, money, whatsappLink } from "@/lib/utils";
 import { publicService } from "@/services/public.service";
 import type { OfferPublic } from "@/types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { QRCodeSVG } from "qrcode.react";
 import { CheckCircle2, Clock3, Copy, MessageCircle, ShieldCheck } from "lucide-react";
-import { useMemo, useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -31,10 +31,17 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+function toTimeValue(date: Date): string {
+  const h = String(date.getHours()).padStart(2, "0");
+  const m = String(date.getMinutes()).padStart(2, "0");
+  return `${h}:${m}`;
+}
+
 function defaultPickup(expiresAt: string): string {
   const expires = new Date(expiresAt).getTime();
-  const candidate = Date.now() + 90 * 60_000;
-  return toDateInputValue(new Date(Math.min(candidate, expires - 30 * 60_000)));
+  const min = Date.now() + 15 * 60_000;
+  const candidate = Math.min(Date.now() + 90 * 60_000, expires - 15 * 60_000);
+  return toTimeValue(new Date(Math.max(min, candidate)));
 }
 
 export function ReservationForm({ offer }: { offer: OfferPublic }) {
@@ -46,7 +53,8 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const countdown = useCountdown(offer.expires_at);
 
-  const maxQuantity = Math.min(10, offer.available_units);
+  const customerCap = offer.max_per_customer > 0 ? offer.max_per_customer : 10;
+  const maxQuantity = Math.max(1, Math.min(customerCap, offer.available_units));
   const unavailable = offer.status !== "active" || offer.available_units <= 0 || countdown.expired;
 
   const {
@@ -54,6 +62,8 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
     handleSubmit,
     formState: { errors },
     reset,
+    setValue,
+    watch,
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -64,23 +74,41 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
       notes: "",
     },
   });
+  const quantity = watch("quantity");
 
   useEffect(() => {
     if (customer) reset({ customer_name: customer.full_name, customer_phone: customer.phone ?? "", quantity: 1, pickup_at: defaultPickup(offer.expires_at), notes: "" });
   }, [customer, offer.expires_at, reset]);
 
-  const minPickup = useMemo(() => toDateInputValue(new Date(Date.now() + 5 * 60_000)), []);
-  const maxPickup = useMemo(() => toDateInputValue(offer.expires_at), [offer.expires_at]);
+  const minPickup = toTimeValue(new Date(Date.now() + 5 * 60_000));
+  const maxPickup = toTimeValue(new Date(offer.expires_at));
 
   const onSubmit = async (values: FormValues) => {
     setSubmitting(true);
     setServerError(null);
     try {
+      const [hh, mm] = values.pickup_at.split(":").map(Number);
+      const pickupDate = new Date(offer.expires_at);
+      pickupDate.setHours(hh ?? 0, mm ?? 0, 0, 0);
+      const minDate = new Date(Date.now() + 5 * 60_000);
+      const maxDate = new Date(offer.expires_at);
+      if (Number.isNaN(pickupDate.getTime()) || pickupDate < minDate) {
+        setServerError("Elige una hora de recogida al menos 5 minutos en el futuro.");
+        return;
+      }
+      if (pickupDate > maxDate) {
+        setServerError("La hora de recogida debe ser antes de que venza la oferta.");
+        return;
+      }
+      if (values.quantity > maxQuantity) {
+        setServerError(`Solo quedan ${maxQuantity} unidades disponibles para apartar.`);
+        return;
+      }
       const reservation = await publicService.reserve(offer.public_id, {
         customer_name: values.customer_name,
         customer_phone: values.customer_phone,
         quantity: values.quantity,
-        pickup_at: new Date(values.pickup_at).toISOString(),
+        pickup_at: pickupDate.toISOString(),
         notes: values.notes || undefined,
       });
       setSuccess({
@@ -202,10 +230,16 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
           <Clock3 className="h-5 w-5" />
         </div>
         <h3 className="mt-3 font-display text-lg font-semibold">
-          {offer.status === "expired" ? "Oferta vencida" : "Sin unidades disponibles"}
+          {offer.status === "expired"
+            ? "Oferta vencida"
+            : offer.status === "sold_out" || offer.available_units <= 0
+              ? "Oferta apartada"
+              : "Sin unidades disponibles"}
         </h3>
         <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-          Esta oferta ya no acepta nuevas solicitudes. Explora otras ofertas activas del comercio.
+          {offer.status === "expired"
+            ? "Esta oferta ya venció. Explora otras ofertas activas."
+            : "Las unidades disponibles ya fueron apartadas por otros clientes. Explora otras ofertas activas."}
         </p>
         <Link to="/ofertas" className="mt-4 block">
           <Button variant="outline" className="w-full">
@@ -257,23 +291,47 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Unidades" htmlFor="quantity" error={errors.quantity?.message} required>
-            <Select id="quantity" {...register("quantity")}>
-              {Array.from({ length: Math.max(1, maxQuantity) }, (_, index) => index + 1).map((value) => (
-                <option key={value} value={value}>
-                  {value} {value === 1 ? "unidad" : "unidades"}
-                </option>
-              ))}
-            </Select>
+            <div className="flex h-11 items-center rounded-xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-950/60">
+              <button
+                type="button"
+                className="h-full px-3 text-lg text-stone-500 transition hover:text-stone-900 disabled:opacity-40 dark:hover:text-white"
+                onClick={() => setValue("quantity", Math.max(1, Number(quantity || 1) - 1), { shouldValidate: true })}
+                disabled={Number(quantity || 1) <= 1}
+                aria-label="Quitar una unidad"
+              >
+                −
+              </button>
+              <input
+                id="quantity"
+                type="number"
+                min={1}
+                max={maxQuantity}
+                inputMode="numeric"
+                className="h-full w-full min-w-0 bg-transparent text-center text-sm font-semibold text-stone-900 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none dark:text-stone-100"
+                {...register("quantity", { valueAsNumber: true })}
+              />
+              <button
+                type="button"
+                className="h-full px-3 text-lg text-stone-500 transition hover:text-stone-900 disabled:opacity-40 dark:hover:text-white"
+                onClick={() => setValue("quantity", Math.min(maxQuantity, Number(quantity || 1) + 1), { shouldValidate: true })}
+                disabled={Number(quantity || 1) >= maxQuantity}
+                aria-label="Agregar una unidad"
+              >
+                +
+              </button>
+            </div>
+            <p className="mt-1 text-[11px] text-stone-400">Máx. {maxQuantity} por apartado</p>
           </Field>
           <Field
-            label="Recogida"
+            label="Hora de recogida (hoy)"
             htmlFor="pickup_at"
             error={errors.pickup_at?.message}
+            hint={`Hoy, antes de ${new Date(offer.expires_at).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}`}
             required
           >
             <Input
               id="pickup_at"
-              type="datetime-local"
+              type="time"
               min={minPickup}
               max={maxPickup}
               {...register("pickup_at")}

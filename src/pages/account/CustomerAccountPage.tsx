@@ -22,6 +22,13 @@ export function CustomerAccountPage() {
   const tab = params.get("tab") ?? "pedidos";
   const [profile, setProfile] = useState({ full_name: "", phone: "", address: "", city: "" });
   const [savingProfile, setSavingProfile] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleLogout = () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    logout();
+  };
   const points = useApi(() => loyaltyService.myPoints(), []);
   const rewards = useApi(() => loyaltyService.rewards(), []);
   useEffect(() => {
@@ -101,8 +108,9 @@ export function CustomerAccountPage() {
               </div>
             </form>
             <div className="mt-6 border-t border-stone-200 pt-4 dark:border-stone-800">
-              <Button variant="outline" className="w-full gap-2" onClick={logout}>
-                <LogOut className="h-4 w-4" /> Cerrar sesión
+              <Button variant="outline" className="w-full gap-2" onClick={handleLogout} loading={loggingOut}>
+                {!loggingOut && <LogOut className="h-4 w-4" />}
+                {loggingOut ? "Cerrando sesión..." : "Cerrar sesión"}
               </Button>
             </div>
           </CardContent>

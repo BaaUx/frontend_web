@@ -15,10 +15,10 @@ export function SuperAdminProvider({ children }: { children: ReactNode }) {
   const [admin, setAdmin] = useState<Admin | null>(null);
   const login = useCallback(async (email: string, password: string) => {
     const r = await http.post<{ access_token: string; admin: Admin }>("/superadmin/auth/login", { email, password });
-    tokenStore.set(r.access_token);
+    tokenStore.set("superadmin", r.access_token);
     setAdmin(r.admin);
   }, []);
-  const logout = useCallback(() => { tokenStore.clear(); setAdmin(null); }, []);
+  const logout = useCallback(() => { tokenStore.clear("superadmin"); setAdmin(null); }, []);
   const value = useMemo(() => ({ admin, login, logout }), [admin, login, logout]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

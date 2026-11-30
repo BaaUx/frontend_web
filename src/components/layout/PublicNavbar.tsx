@@ -3,25 +3,40 @@ import { useAuth } from "@/context/AuthContext";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { cn } from "@/lib/utils";
-import { ArrowRight, LayoutDashboard, Menu, Moon, Sun, X } from "lucide-react";
+import { ArrowRight, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 
 type NavLink = { id: string; label: string; to: string; hash?: string; state?: { flow: string } };
 
 export function PublicNavbar() {
   const { isAuthenticated } = useAuth();
-  const { isAuthenticated: isCustomer } = useCustomerAuth();
+  const { isAuthenticated: isCustomer, customer, logout: logoutCustomer } = useCustomerAuth();
   const { theme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   // Keep the comercio flow on shared pages such as /quienes-somos.
   const businessState = (location.state as { flow?: string } | null)?.flow === "comercio";
   const isBusinessContext = location.pathname.startsWith("/comercios") || businessState;
   const isLanding = location.pathname === "/" || location.pathname === "/comercios";
   const loginPath = isBusinessContext ? "/login" : "/cliente/login";
   const registerPath = isBusinessContext ? "/registro" : "/cliente/registro";
+  const customerName = customer?.full_name?.trim().split(/\s+/)[0] || "Mi cuenta";
+
+  const handleCustomerLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      logoutCustomer();
+      setOpen(false);
+      navigate("/", { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   const landingLinks: NavLink[] = isBusinessContext
     ? [
@@ -38,19 +53,23 @@ export function PublicNavbar() {
       ];
 
   const customerLinks: NavLink[] = [
-    { id: "mi-tienda", label: "Inicio", to: "/mi-tienda" },
-    { id: "pedidos", label: "Mis pedidos", to: "/mi-cuenta?tab=pedidos" },
-    { id: "puntos", label: "Mis puntos", to: "/mi-cuenta?tab=puntos" },
-    { id: "perfil", label: "Mi perfil", to: "/mi-cuenta?tab=perfil" },
+    { id: "ofertas", label: "Ofertas", to: "/ofertas" },
+    { id: "mi-cuenta", label: "Mi cuenta", to: "/mi-cuenta" },
   ];
 
-  // Mismo menú en toda la zona pública (landings, quiénes somos, ofertas…).
+  // Cliente con sesión: menú simple y sin rutas rotas. Visitante: menú de landing.
   const activeLinks: NavLink[] = isCustomer ? customerLinks : landingLinks;
 
   const [activeId, setActiveId] = useState<string>(isLanding ? "inicio" : "");
 
   // active by route for non-section links
   useEffect(() => {
+    if (isCustomer) {
+      if (location.pathname.startsWith("/mi-cuenta")) setActiveId("mi-cuenta");
+      else if (location.pathname.startsWith("/ofertas") || location.pathname.startsWith("/tienda") || location.pathname.startsWith("/reserva")) setActiveId("ofertas");
+      else setActiveId("");
+      return;
+    }
     if (location.pathname === "/quienes-somos") {
       setActiveId("quienes-somos");
       return;
@@ -66,11 +85,11 @@ export function PublicNavbar() {
     } else {
       setActiveId("inicio");
     }
-  }, [location.pathname, location.hash, isLanding]);
+  }, [location.pathname, location.hash, isLanding, isCustomer]);
 
   // IntersectionObserver for section tracking on landings
   useEffect(() => {
-    if (!isLanding) return;
+    if (!isLanding || isCustomer) return;
     const ids = landingLinks.map((l) => l.id).filter((id) => id !== "quienes-somos");
     const topMarker = document.createElement("div");
     topMarker.id = "__inicio_marker__";
@@ -98,7 +117,7 @@ export function PublicNavbar() {
       observer.disconnect();
       topMarker.remove();
     };
-  }, [isLanding, location.pathname]);
+  }, [isLanding, isCustomer, location.pathname]);
 
   const isLinkActive = (link: NavLink) => link.id === activeId;
 
@@ -160,7 +179,24 @@ export function PublicNavbar() {
                 Ir al panel <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
-          ) : isCustomer ? null : (
+          ) : isCustomer ? (
+            <div className="hidden items-center gap-2 sm:flex">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-700 dark:bg-stone-800 dark:text-stone-200">
+                <UserRound className="h-3.5 w-3.5" />
+                {customerName}
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="gap-1.5 text-stone-500 hover:text-rose-600 dark:text-stone-400 dark:hover:text-rose-400"
+                onClick={handleCustomerLogout}
+                loading={loggingOut}
+              >
+                {!loggingOut && <LogOut className="h-4 w-4" />}
+                Cerrar sesión
+              </Button>
+            </div>
+          ) : (
             <div className="hidden items-center gap-1.5 sm:flex">
               <Link to={loginPath}>
                 <Button variant="ghost" size="sm">
@@ -217,7 +253,23 @@ export function PublicNavbar() {
                   <LayoutDashboard className="h-4 w-4" /> Ir al panel
                 </Button>
               </Link>
-            ) : isCustomer ? null : (
+            ) : isCustomer ? (
+              <>
+                <div className="flex items-center gap-2 px-3 py-1 text-sm font-medium text-stone-700 dark:text-stone-200">
+                  <UserRound className="h-4 w-4 text-stone-400" />
+                  {customer?.full_name || "Mi cuenta"}
+                </div>
+                <Button
+                  variant="outline"
+                  className="w-full gap-2 text-rose-600 hover:text-rose-700 dark:text-rose-400"
+                  onClick={handleCustomerLogout}
+                  loading={loggingOut}
+                >
+                  {!loggingOut && <LogOut className="h-4 w-4" />}
+                  Cerrar sesión
+                </Button>
+              </>
+            ) : (
               <>
                 <Link to={loginPath} onClick={() => setOpen(false)}>
                   <Button variant="outline" className="w-full">

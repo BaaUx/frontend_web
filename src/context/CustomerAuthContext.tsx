@@ -1,6 +1,6 @@
 import { customerAuthService, customerReservationsService } from "@/services/customer.service";
 import type { Customer, Reservation } from "@/types";
-import { tokenKind, tokenStore } from "@/lib/api";
+import { tokenStore } from "@/lib/api";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 interface CustomerAuthValue {
@@ -20,16 +20,16 @@ const Ctx = createContext<CustomerAuthValue | null>(null);
 export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [reservations, setReservations] = useState<Reservation[]>([]);
-  const [loading, setLoading] = useState(Boolean(tokenStore.get()));
+  const [loading, setLoading] = useState(Boolean(tokenStore.get("customer")));
 
   const logout = useCallback(() => {
-    tokenStore.clear();
+    tokenStore.clear("customer");
     setCustomer(null);
     setReservations([]);
   }, []);
 
   const refresh = useCallback(async () => {
-    if (!tokenStore.get() || tokenKind() !== "customer") {
+    if (!tokenStore.get("customer")) {
       setLoading(false);
       return;
     }
@@ -50,9 +50,18 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const kind = (event as CustomEvent<{ kind?: string }>).detail?.kind;
+      if (!kind || kind === "customer") logout();
+    };
+    window.addEventListener("baaux:unauthorized", handler);
+    return () => window.removeEventListener("baaux:unauthorized", handler);
+  }, [logout]);
+
   const login = useCallback(async (email: string, password: string) => {
     const data = await customerAuthService.login({ email, password });
-    tokenStore.set(data.access_token);
+    tokenStore.set("customer", data.access_token);
     setCustomer(data.customer);
     const page = await customerReservationsService.list(1, 50);
     setReservations(page.items);
@@ -60,13 +69,13 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(async (payload: { email: string; password: string; full_name: string; phone?: string }) => {
     const data = await customerAuthService.register(payload);
-    tokenStore.set(data.access_token);
+    tokenStore.set("customer", data.access_token);
     setCustomer(data.customer);
     setReservations([]);
   }, []);
 
   const refreshReservations = useCallback(async () => {
-    if (!tokenStore.get()) return;
+    if (!tokenStore.get("customer")) return;
     try {
       const page = await customerReservationsService.list(1, 50);
       setReservations(page.items);

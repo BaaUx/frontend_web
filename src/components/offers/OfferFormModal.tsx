@@ -3,7 +3,7 @@ import { Field } from "@/components/ui/Field";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { CATEGORIES } from "@/lib/constants";
-import { errorMessage, toDateInputValue, todayInputValue } from "@/lib/utils";
+import { errorMessage } from "@/lib/utils";
 import { offersService, uploadsService } from "@/services/offers.service";
 import { branchService } from "@/services/saas.service";
 import type { Offer } from "@/types";
@@ -44,12 +44,29 @@ const schema = z
     message: "El precio original no puede ser menor al de oferta.",
     path: ["original_price"],
   })
-  .refine((values) => new Date(values.expires_at).getTime() > Date.now(), {
-    message: "La vigencia debe ser posterior a este momento.",
+  .refine((values) => {
+    const [hh, mm] = values.expires_at.split(":").map(Number);
+    const expires = new Date();
+    expires.setHours(hh ?? 0, mm ?? 0, 0, 0);
+    return expires.getTime() > Date.now();
+  }, {
+    message: "La hora de vigencia debe ser posterior a este momento.",
     path: ["expires_at"],
   });
 
 type FormValues = z.infer<typeof schema>;
+
+function toTimeValue(value: Date | string): string {
+  const date = new Date(value);
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+function defaultExpiryTime(): string {
+  const d = new Date(Date.now() + 240 * 60_000);
+  const end = new Date();
+  end.setHours(23, 59, 0, 0);
+  return toTimeValue(d > end ? end : d);
+}
 
 interface OfferFormModalProps {
   open: boolean;
@@ -83,7 +100,7 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
       branch_id: "",
       max_per_customer: "0",
       payment_mode: "in_store",
-      expires_at: todayInputValue(240),
+      expires_at: defaultExpiryTime(),
       pickup_note: "",
     },
   });
@@ -102,7 +119,7 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
         branch_id: offer.branch_id ? String(offer.branch_id) : "",
         max_per_customer: String(offer.max_per_customer ?? 0),
         payment_mode: (offer.payment_mode ?? "in_store") as "in_store" | "prepaid",
-        expires_at: toDateInputValue(offer.expires_at),
+        expires_at: toTimeValue(offer.expires_at),
         pickup_note: offer.pickup_note ?? "",
       });
       setImageUrl(offer.image_url);
@@ -117,7 +134,7 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
         branch_id: "",
       max_per_customer: "0",
         payment_mode: "in_store",
-        expires_at: todayInputValue(240),
+        expires_at: defaultExpiryTime(),
         pickup_note: "",
       });
       setImageUrl(null);
@@ -156,7 +173,12 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
       max_per_customer: Number(values.max_per_customer || 0),
       payment_mode: values.payment_mode,
       pickup_note: values.pickup_note?.trim() || null,
-      expires_at: new Date(values.expires_at).toISOString(),
+      expires_at: (() => {
+        const [hh, mm] = values.expires_at.split(":").map(Number);
+        const d = new Date();
+        d.setHours(hh ?? 0, mm ?? 0, 0, 0);
+        return d.toISOString();
+      })(),
     };
     try {
       const saved = isEdit && offer
@@ -323,8 +345,8 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
           </Field>
         </div>
 
-        <Field label="Vence el" htmlFor="expires_at" error={errors.expires_at?.message} required>
-          <Input id="expires_at" type="datetime-local" {...register("expires_at")}  maxLength={180} />
+        <Field label="Hora límite hoy" htmlFor="expires_at" error={errors.expires_at?.message} hint="Las ofertas flash vencen el mismo día." required>
+          <Input id="expires_at" type="time" {...register("expires_at")} />
         </Field>
 
         <Field label="Descripción" htmlFor="description" error={errors.description?.message}>

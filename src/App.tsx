@@ -12,6 +12,7 @@ import { SuperAdminPage } from "@/pages/superadmin/SuperAdminPage";
 import { SuperAdminLoginPage } from "@/pages/superadmin/SuperAdminLoginPage";
 import { BranchesPage } from "@/pages/app/BranchesPage";
 import { CustomerAccountPage } from "@/pages/account/CustomerAccountPage";
+import { CustomerHomePage } from "@/pages/account/CustomerHomePage";
 import { AnalyticsPage } from "@/pages/app/AnalyticsPage";
 import { DashboardPage } from "@/pages/app/DashboardPage";
 import { OffersPage } from "@/pages/app/OffersPage";
@@ -44,6 +45,7 @@ export function App() {
           <Route path="/tienda/:slug" element={<BusinessPage />} />
           <Route path="/reserva" element={<ReservationPage />} />
           <Route path="/reserva/:code" element={<ReservationPage />} />
+          <Route path="/mi-tienda" element={<CustomerHomePage />} />
           <Route path="/mi-cuenta" element={<CustomerAccountPage />} />
           <Route path="/quienes-somos" element={<AboutPage />} />
           <Route path="*" element={<NotFoundPage />} />

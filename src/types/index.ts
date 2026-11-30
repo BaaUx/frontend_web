@@ -82,6 +82,7 @@ export interface OfferPublic {
   price_cents: number;
   original_price_cents: number;
   available_units: number;
+  max_per_customer: number;
   pickup_note: string | null;
   status: OfferStatus;
   expires_at: string;

@@ -23,6 +23,8 @@ export function SuperAdminPage() {
   const subscriptions = useApi(() => superAdminService.subscriptions(), []);
   const demoAccounts = useApi(() => superAdminService.demoAccounts(), []);
   const [prices, setPrices] = useState({ monthly_price_cents: "", annual_price_cents: "", extra_branch_monthly_cents: "", extra_branch_annual_cents: "", trial_days: "" });
+  const [loggingOut, setLoggingOut] = useState(false);
+  const handleLogout = () => { if (loggingOut) return; setLoggingOut(true); logout(); };
   useEffect(() => {
     if (commercial.data) setPrices({
       monthly_price_cents: String((commercial.data.monthly_price_cents as number) / 100),
@@ -45,7 +47,7 @@ export function SuperAdminPage() {
         <div className="flex items-center gap-2"><LogoMark className="h-8 w-8" /><span className="font-display font-bold">baaUx · Superadministrador</span></div>
         <div className="flex items-center gap-3">
           <span className="hidden text-sm text-stone-500 sm:block">{admin.full_name}</span>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={logout}><LogOut className="h-4 w-4" /> Salir</Button>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={handleLogout} loading={loggingOut}>{!loggingOut && <LogOut className="h-4 w-4" />} {loggingOut ? "Saliendo..." : "Salir"}</Button>
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">

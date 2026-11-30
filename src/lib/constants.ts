@@ -11,7 +11,6 @@ export const CATEGORIES = [
 
 export const BUSINESS_CATEGORIES = [
   "Frutería",
-  "Verdulería",
   "Abarrotes",
   "Panadería",
   "Carnicería",

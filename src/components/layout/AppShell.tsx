@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ExternalLink,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Menu,
   Moon,
@@ -49,6 +50,7 @@ export function AppShell() {
   const { business, user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -57,8 +59,10 @@ export function AppShell() {
   }, [location.pathname]);
 
   const handleLogout = () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
     logout();
-    navigate("/");
+    navigate("/", { replace: true });
   };
 
   const sidebar = (
@@ -154,9 +158,11 @@ export function AppShell() {
         <button
           type="button"
           onClick={handleLogout}
-          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-stone-500 transition hover:bg-stone-100 hover:text-stone-800 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-white"
+          disabled={loggingOut}
+          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-stone-500 transition hover:bg-stone-100 hover:text-stone-800 disabled:opacity-60 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-white"
         >
-          <LogOut className="h-4 w-4" /> Cerrar sesión
+          {loggingOut ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+          {loggingOut ? "Cerrando sesión..." : "Cerrar sesión"}
         </button>
       </div>
     </div>

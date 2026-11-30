@@ -1,4 +1,3 @@
-const TOKEN_KEY = "baaux.token";
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
 
 export class ApiError extends Error {
@@ -20,29 +19,61 @@ export class ApiError extends Error {
   }
 }
 
-export const tokenStore = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
-};
-
 export type TokenKind = "merchant" | "customer" | "superadmin";
 
-export function tokenKind(): TokenKind | null {
-  const token = tokenStore.get();
-  if (!token) return null;
+const KEYS: Record<TokenKind, string> = {
+  merchant: "baaux.token.merchant",
+  customer: "baaux.token.customer",
+  superadmin: "baaux.token.superadmin",
+};
+const LEGACY_KEY = "baaux.token";
+
+function decodeKind(token: string): TokenKind {
   try {
     const payload = JSON.parse(atob(token.split(".")[1]));
-    return payload.kind === "customer" || payload.kind === "superadmin" ? payload.kind : "merchant";
-  } catch {
-    return null;
-  }
+    if (payload.kind === "customer" || payload.kind === "superadmin") return payload.kind;
+  } catch {}
+  return "merchant";
 }
+
+function migrateLegacy() {
+  const legacy = localStorage.getItem(LEGACY_KEY);
+  if (!legacy) return;
+  const kind = decodeKind(legacy);
+  if (!localStorage.getItem(KEYS[kind])) localStorage.setItem(KEYS[kind], legacy);
+  localStorage.removeItem(LEGACY_KEY);
+}
+
+function kindForPath(path: string): TokenKind {
+  if (path.startsWith("/customer/")) return "customer";
+  if (path.startsWith("/superadmin/") || path.startsWith("/admin/")) return "superadmin";
+  return "merchant";
+}
+
+export const tokenStore = {
+  get: (kind: TokenKind): string | null => {
+    migrateLegacy();
+    return localStorage.getItem(KEYS[kind]);
+  },
+  set: (kind: TokenKind, token: string) => {
+    localStorage.setItem(KEYS[kind], token);
+    localStorage.removeItem(LEGACY_KEY);
+  },
+  clear: (kind?: TokenKind) => {
+    if (kind) {
+      localStorage.removeItem(KEYS[kind]);
+      return;
+    }
+    for (const key of Object.values(KEYS)) localStorage.removeItem(key);
+    localStorage.removeItem(LEGACY_KEY);
+  },
+};
 
 type RequestOptions = Omit<RequestInit, "body"> & { body?: unknown };
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const token = tokenStore.get();
+  const kind = kindForPath(path);
+  const token = tokenStore.get(kind);
   const headers = new Headers(options.headers);
   if (!(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
@@ -70,8 +101,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 
   if (response.status === 401 && token && !path.endsWith("/auth/me")) {
-    tokenStore.clear();
-    window.dispatchEvent(new Event("baaux:unauthorized"));
+    tokenStore.clear(kind);
+    window.dispatchEvent(new CustomEvent("baaux:unauthorized", { detail: { kind } }));
   }
 
   if (response.status === 204) return undefined as T;

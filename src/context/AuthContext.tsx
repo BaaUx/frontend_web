@@ -1,4 +1,4 @@
-import { tokenKind, tokenStore } from "@/lib/api";
+import { tokenStore } from "@/lib/api";
 import { customerAuthService } from "@/services/customer.service";
 import { authService, businessService, type BusinessPayload, type LoginPayload, type RegisterPayload } from "@/services/auth.service";
 import type { Business, User } from "@/types";
@@ -23,16 +23,16 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [business, setBusinessState] = useState<Business | null>(null);
-  const [loading, setLoading] = useState(Boolean(tokenStore.get()));
+  const [loading, setLoading] = useState(Boolean(tokenStore.get("merchant")));
 
   const logout = useCallback(() => {
-    tokenStore.clear();
+    tokenStore.clear("merchant");
     setUser(null);
     setBusinessState(null);
   }, []);
 
   const refresh = useCallback(async () => {
-    if (!tokenStore.get() || tokenKind() !== "merchant") {
+    if (!tokenStore.get("merchant")) {
       setLoading(false);
       return;
     }
@@ -59,21 +59,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   useEffect(() => {
-    const handler = () => logout();
+    const handler = (event: Event) => {
+      const kind = (event as CustomEvent<{ kind?: string }>).detail?.kind;
+      if (!kind || kind === "merchant") logout();
+    };
     window.addEventListener("baaux:unauthorized", handler);
     return () => window.removeEventListener("baaux:unauthorized", handler);
   }, [logout]);
 
   const login = useCallback(async (payload: LoginPayload) => {
     const data = await authService.login(payload);
-    tokenStore.set(data.access_token);
+    tokenStore.set("merchant", data.access_token);
     setUser(data.user);
     setBusinessState(data.business);
   }, []);
 
   const register = useCallback(async (payload: RegisterPayload) => {
     const data = await authService.register(payload);
-    tokenStore.set(data.access_token);
+    tokenStore.set("merchant", data.access_token);
     setUser(data.user);
     setBusinessState(data.business);
   }, []);
