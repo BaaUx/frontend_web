@@ -12,7 +12,7 @@ import { Navigate } from "react-router-dom";
 import { toast } from "sonner";
 
 export function SuperAdminPage() {
-  const { admin, logout } = useSuperAdmin();
+  const { admin, loading, logout } = useSuperAdmin();
   const summary = useApi(() => superAdminService.summary(), []);
   const businesses = useApi(() => superAdminService.businesses(), []);
   const plans = useApi(() => superAdminService.plans(), []);
@@ -38,6 +38,17 @@ export function SuperAdminPage() {
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const detail = useApi(() => selected ? superAdminService.detail(selected) : Promise.resolve(null), [selected]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-stone-50 dark:bg-stone-950">
+        <div className="flex flex-col items-center gap-4">
+          <LogoMark className="h-12 w-12 animate-pulse-soft" />
+          <p className="text-sm text-stone-500 dark:text-stone-400">Cargando panel de administración…</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!admin) return <Navigate to="/superadmin/login" replace />;
 

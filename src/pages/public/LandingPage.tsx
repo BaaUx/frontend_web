@@ -161,7 +161,7 @@ export function LandingPage() {
                       <p className="text-[11px] text-stone-500 dark:text-stone-400">15 unidades disponibles</p>
                     </div>
                     <div className="rounded-xl border border-stone-200 bg-white p-1.5 dark:border-stone-700 dark:bg-stone-950">
-                      <QRCodeSVG value="http://localhost:5173/ofertas/mango-ataulfo" size={52} level="M" />
+                      <QRCodeSVG value={`${window.location.origin}/ofertas/mango-ataulfo`} size={52} level="M" />
                     </div>
                   </div>
                 </div>

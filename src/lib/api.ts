@@ -44,8 +44,14 @@ function migrateLegacy() {
   localStorage.removeItem(LEGACY_KEY);
 }
 
-function kindForPath(path: string): TokenKind {
+function kindForPath(path: string, method = "GET"): TokenKind {
   if (path.startsWith("/customer/")) return "customer";
+  if (
+    method.toUpperCase() === "POST" &&
+    /^\/public\/offers\/[^/?]+\/reservations(?:\/|\?|$)/.test(path)
+  ) {
+    return "customer";
+  }
   if (path.startsWith("/superadmin/") || path.startsWith("/admin/")) return "superadmin";
   return "merchant";
 }
@@ -72,7 +78,7 @@ export const tokenStore = {
 type RequestOptions = Omit<RequestInit, "body"> & { body?: unknown };
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const kind = kindForPath(path);
+  const kind = kindForPath(path, options.method);
   const token = tokenStore.get(kind);
   const headers = new Headers(options.headers);
   if (!(options.body instanceof FormData)) {
