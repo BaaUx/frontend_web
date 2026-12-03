@@ -12,9 +12,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": "http://127.0.0.1:8000",
-      "/uploads": "http://127.0.0.1:8000",
-      "/demo": "http://127.0.0.1:8000",
+      "/api": "http://127.0.0.1:8001",
+      "/uploads": "http://127.0.0.1:8001",
+      "/demo": "http://127.0.0.1:8001",
     },
   },
 });
