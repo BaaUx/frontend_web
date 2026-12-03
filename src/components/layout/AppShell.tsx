@@ -4,6 +4,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { cn } from "@/lib/utils";
 import {
   BarChart3,
+  Bell,
   CalendarCheck,
   ChevronDown,
   ExternalLink,
@@ -25,6 +26,7 @@ import {
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { notificationsService } from "@/services/notifications.service";
 
 interface NavItem { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean }
 
@@ -37,6 +39,7 @@ const navigation: { group: string; items: NavItem[] }[] = [
   { group: "Ventas y operaciones", items: [
     { to: "/app/validar", label: "Validar y entregar", icon: QrCode },
     { to: "/app/reservas", label: "Pedidos y reservas", icon: CalendarCheck },
+    { to: "/app/notificaciones", label: "Notificaciones", icon: Bell },
   ] },
   { group: "Marketing", items: [{ to: "/app/fidelizacion", label: "Puntos y recompensas", icon: Sparkles }] },
   { group: "Administración", items: [
@@ -51,11 +54,19 @@ export function AppShell() {
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [unreadNotif, setUnreadNotif] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
 
   useEffect(() => {
     setMobileOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const load = () => notificationsService.businessUnread().then((r) => setUnreadNotif(r.count)).catch(() => null);
+    void load();
+    const t = window.setInterval(load, 60000);
+    return () => window.clearInterval(t);
   }, [location.pathname]);
 
   const handleLogout = () => {
@@ -116,7 +127,8 @@ export function AppShell() {
                   }
                 >
                   <item.icon className="h-[18px] w-[18px]" />
-                  {item.label}
+                  <span className="flex-1">{item.label}</span>
+                  {item.to === "/app/notificaciones" && unreadNotif > 0 && <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{unreadNotif}</span>}
                 </NavLink>
               ))}
             </div>

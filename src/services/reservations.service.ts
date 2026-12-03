@@ -13,8 +13,9 @@ export interface PublicReservationPayload {
   customer_name: string;
   customer_phone: string;
   quantity: number;
-  pickup_at: string;
+  pickup_at?: string;
   notes?: string;
+  redeem_points?: boolean;
 }
 
 function query(params: Record<string, string | number | undefined>): string {
@@ -34,5 +35,6 @@ export const reservationsService = {
   updateStatus: (id: number, status: Exclude<ReservationStatus, "pending" | "expired">) =>
     http.patch<Reservation>(`/reservations/${id}/status`, { status }),
   redeem: (id: number) => http.post<Reservation>(`/reservations/${id}/redeem`),
+  confirmPickupByCode: (code: string) => http.post<Reservation>(`/reservations/confirm-pickup/${encodeURIComponent(code)}`),
   correctDelivery: (id: number) => http.post<Reservation>(`/reservations/${id}/correct-delivery`),
 };

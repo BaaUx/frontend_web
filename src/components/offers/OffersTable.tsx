@@ -208,7 +208,7 @@ export function OffersCards({
       {offers.map((offer) => {
         const availableActions = actions.filter((action) => {
           if (action.key === "pause") return offer.status === "active";
-          if (action.key === "activate") return offer.status !== "active";
+          if (action.key === "activate") return offer.status === "paused";
           if (action.key === "close") return offer.status !== "closed";
           return true;
         });

@@ -1,84 +1,71 @@
 import { ProductImage } from "@/components/public/ProductImage";
-import { Badge } from "@/components/ui/Badge";
-import { OfferStatusBadge } from "@/components/ui/StatusBadge";
 import { cn, discount, expiryLabel, money, offerPath } from "@/lib/utils";
 import type { OfferPublic } from "@/types";
-import { ArrowUpRight, Clock3, MapPin, Store } from "lucide-react";
+import { Clock3, Store } from "lucide-react";
 import { Link } from "react-router-dom";
 
 export function OfferCard({ offer, className }: { offer: OfferPublic; className?: string }) {
   const off = discount(offer.price_cents, offer.original_price_cents);
-  const unavailable = offer.status !== "active";
+  const expired = offer.status === "expired" || new Date(offer.expires_at).getTime() <= Date.now();
+  const unavailable = offer.status !== "active" || expired;
 
   return (
     <Link
       to={offerPath(offer.public_id)}
       className={cn(
-        "surface group relative flex flex-col overflow-hidden transition duration-300 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-lift dark:hover:border-brand-700",
-        unavailable && "opacity-75",
+        "group flex flex-col overflow-hidden rounded-3xl bg-white ring-1 ring-stone-200/70 transition hover:ring-brand-200 dark:bg-stone-900 dark:ring-stone-800 dark:hover:ring-brand-800",
+        unavailable && "opacity-80",
         className,
       )}
     >
-      <div className="relative aspect-[4/3] overflow-hidden">
+      <div className="relative aspect-[4/3] overflow-hidden bg-stone-100 dark:bg-stone-800">
         <ProductImage
           src={offer.image_url}
           alt={offer.title}
-          className="h-full w-full transition duration-500 group-hover:scale-[1.04]"
+          className="h-full w-full transition duration-300 group-hover:scale-[1.02]"
         />
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
-          <div className="flex flex-wrap gap-1.5">
-            {off > 0 && (
-              <span className="rounded-full bg-brand-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
-                -{off}%
-              </span>
-            )}
-            <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-stone-700 shadow-sm backdrop-blur dark:bg-stone-900/85 dark:text-stone-200">
-              {offer.category}
-            </span>
-          </div>
-          {unavailable && <OfferStatusBadge status={offer.status} />}
-        </div>
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950/70 to-transparent p-3 pt-10">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-white/90">
-            <Clock3 className="h-3.5 w-3.5" />
-            {expiryLabel(offer.expires_at)}
-          </div>
-        </div>
+        {off > 0 && !expired && (
+          <span className="absolute left-2.5 top-2.5 rounded-full bg-brand-600 px-2 py-1 text-[10px] font-bold text-white sm:text-[11px]">
+            -{off}%
+          </span>
+        )}
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-stone-500 dark:text-stone-400">
-          <Store className="h-3.5 w-3.5" />
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
+        <div className="flex items-center gap-1 text-[10px] text-stone-500 dark:text-stone-400 sm:text-[11px]">
+          <Store className="h-3 w-3 shrink-0" />
           <span className="truncate">{offer.business.name}</span>
-          <span className="text-stone-300 dark:text-stone-600">·</span>
-          <MapPin className="h-3 w-3" />
-          <span className="truncate">{offer.business.colony}</span>
         </div>
 
-        <h3 className="mt-1.5 line-clamp-2 font-display text-[15px] font-semibold leading-snug text-stone-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-400">
+        <h3 className="mt-1 line-clamp-2 font-display text-[13px] font-semibold leading-snug text-stone-900 dark:text-white sm:text-[15px]">
           {offer.title}
         </h3>
 
-        <div className="mt-auto flex items-end justify-between gap-3 pt-3">
-          <div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-display text-xl font-bold text-stone-900 dark:text-white">
-                {money(offer.price_cents)}
-              </span>
-              {offer.original_price_cents > offer.price_cents && (
-                <span className="text-xs text-stone-400 line-through dark:text-stone-500">
-                  {money(offer.original_price_cents)}
-                </span>
-              )}
-            </div>
-            <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
-              {offer.available_units} {offer.available_units === 1 ? "unidad" : "unidades"} disponibles
-            </p>
-          </div>
-          <Badge variant={offer.available_units <= 3 ? "warning" : "brand"} className="shrink-0">
-            {offer.available_units <= 3 ? "Últimas" : "Apartar"}
-            <ArrowUpRight className="h-3 w-3" />
-          </Badge>
+        <div className="mt-2 flex items-baseline gap-1.5">
+          <span className="font-display text-base font-bold text-stone-900 dark:text-white sm:text-lg">
+            {money(offer.price_cents)}
+          </span>
+          {offer.original_price_cents > offer.price_cents && (
+            <span className="text-[11px] text-stone-400 line-through dark:text-stone-500">
+              {money(offer.original_price_cents)}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-auto flex items-center justify-between gap-2 pt-2 text-[10px] text-stone-500 dark:text-stone-400 sm:text-[11px]">
+          {expired ? (
+            <span className="font-medium text-rose-600 dark:text-rose-400">Venció la oferta</span>
+          ) : (
+            <span className="inline-flex items-center gap-1">
+              <Clock3 className="h-3 w-3" />
+              {expiryLabel(offer.expires_at)}
+            </span>
+          )}
+          {!expired && (
+            <span className={cn("font-medium", offer.available_units <= 3 ? "text-amber-600 dark:text-amber-400" : "text-brand-700 dark:text-brand-400")}>
+              {offer.available_units <= 3 ? `Quedan ${offer.available_units}` : `${offer.available_units} disp.`}
+            </span>
+          )}
         </div>
       </div>
     </Link>

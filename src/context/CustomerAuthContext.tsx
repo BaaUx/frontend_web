@@ -1,6 +1,7 @@
 import { customerAuthService, customerReservationsService } from "@/services/customer.service";
 import type { Customer, Reservation } from "@/types";
 import { tokenStore } from "@/lib/api";
+import { favorites } from "@/lib/favorites";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 interface CustomerAuthValue {
@@ -26,6 +27,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     tokenStore.clear("customer");
     setCustomer(null);
     setReservations([]);
+    void favorites.hydrate();
   }, []);
 
   const refresh = useCallback(async () => {
@@ -38,6 +40,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       setCustomer(data);
       const page = await customerReservationsService.list(1, 50);
       setReservations(page.items);
+      void favorites.hydrate();
     } catch {
       // Could be a merchant session; don't clobber token here.
       setCustomer(null);
@@ -65,6 +68,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     setCustomer(data.customer);
     const page = await customerReservationsService.list(1, 50);
     setReservations(page.items);
+    void favorites.hydrate();
   }, []);
 
   const register = useCallback(async (payload: { email: string; password: string; full_name: string; phone?: string }) => {
@@ -72,6 +76,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     tokenStore.set("customer", data.access_token);
     setCustomer(data.customer);
     setReservations([]);
+    void favorites.hydrate();
   }, []);
 
   const refreshReservations = useCallback(async () => {

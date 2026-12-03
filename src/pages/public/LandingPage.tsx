@@ -1,18 +1,26 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { AnimatedSpheres } from "@/components/public/AnimatedSpheres";
+import { MobileHome } from "@/components/public/MobileHome";
 import { OfferCard } from "@/components/public/OfferCard";
 import { PulseMockup } from "@/components/public/PulseMockup";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useApi, useDocumentTitle } from "@/hooks/useApi";
+import { CATEGORIES } from "@/lib/constants";
 import { publicService } from "@/services/public.service";
 import {
+  Apple,
   ArrowRight,
+  Carrot,
   CheckCircle2,
   Clock3,
+  Cookie,
+  CupSoda,
   Gift,
   MapPin,
+  Milk,
+  Package,
   QrCode,
   Search,
   ShieldCheck,
@@ -56,13 +64,28 @@ const faqs = [
   { question: "¿Cómo acumulo puntos?", answer: "En los comercios que tengan activo su programa de recompensas, tus compras suman puntos. Cada negocio tiene sus propias reglas y tus saldos no se mezclan." },
 ];
 
+const categoryIcons: Record<string, typeof Apple> = {
+  Frutas: Apple,
+  Verduras: Carrot,
+  Panadería: Cookie,
+  Lácteos: Milk,
+  Abarrotes: ShoppingBasket,
+  Básicos: Package,
+  Bebidas: CupSoda,
+  Otros: Store,
+};
+
 export function LandingPage() {
   useDocumentTitle("Ofertas flash de comercios locales · baaUx");
   const live = useApi(() => publicService.offers({ page_size: 3 }), []);
   const reduceMotion = useReducedMotion();
 
   return (
-    <div className="overflow-hidden" id="inicio">
+    <>
+      <div className="md:hidden">
+        <MobileHome />
+      </div>
+      <div className="hidden overflow-hidden md:block" id="inicio">
       {/* Hero */}
       <section className="relative">
         <AnimatedSpheres />
@@ -113,7 +136,7 @@ export function LandingPage() {
             initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto w-full max-w-[440px] py-9 pb-16"
+            className="mx-auto hidden w-full max-w-[440px] py-9 pb-16 lg:block"
           >
             <PulseMockup>
             <div data-pulse className="absolute -top-1 right-2 z-20 hidden rotate-6 rounded-2xl border border-white/60 bg-white/80 p-3 shadow-soft backdrop-blur dark:border-stone-700 dark:bg-stone-900/80 sm:block">
@@ -172,6 +195,27 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* Categories */}
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="font-display text-xl font-bold tracking-tight sm:text-2xl">Categorías</h2>
+          <Link to="/ofertas" className="text-sm font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-400">Ver todo</Link>
+        </div>
+        <div className="mt-4 flex gap-4 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6">
+          {CATEGORIES.map((cat) => {
+            const Icon = categoryIcons[cat] ?? Package;
+            return (
+              <Link key={cat} to={`/ofertas?category=${encodeURIComponent(cat)}`} className="flex w-[72px] shrink-0 flex-col items-center gap-2 text-center sm:w-20">
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-brand-100 transition hover:bg-brand-100 dark:bg-brand-500/10 dark:text-brand-400 dark:ring-brand-500/20 sm:h-16 sm:w-16">
+                  <Icon className="h-6 w-6" />
+                </span>
+                <span className="text-[11px] font-medium leading-tight text-stone-600 dark:text-stone-300 sm:text-xs">{cat}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Live offers */}
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
         <motion.div initial={reduceMotion ? false : "hidden"} whileInView="visible" viewport={{ once: true, amount: 0.2 }} variants={stagger}>
@@ -184,7 +228,7 @@ export function LandingPage() {
               <Button variant="outline" className="gap-2">Explorar todas <ArrowRight className="h-4 w-4" /></Button>
             </Link>
           </motion.div>
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
             {live.loading
               ? Array.from({ length: 3 }).map((_, index) => (
                   <div key={index} className="surface overflow-hidden">
@@ -284,6 +328,7 @@ export function LandingPage() {
           </div>
         </motion.div>
       </section>
-    </div>
+      </div>
+    </>
   );
 }

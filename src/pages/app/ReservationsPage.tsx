@@ -20,7 +20,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -81,6 +81,14 @@ export function ReservationsPage() {
   const [page, setPage] = useState(1);
   const [pending, setPending] = useState<{ reservation: Reservation; action: Action } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pickupCode, setPickupCode] = useState("");
+  const [pickupResult, setPickupResult] = useState<Reservation[] | null>(null);
+  const [pickupLoading, setPickupLoading] = useState(false);
+  const [pickupConfirming, setPickupConfirming] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const debouncedSearch = useDebounce(search, 350);
   const query = useApi(
@@ -92,6 +100,75 @@ export function ReservationsPage() {
     setStatus(value);
     setPage(1);
     setSearchParams(value ? { status: value } : {}, { replace: true });
+  };
+
+  const stopScan = () => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setScanning(false);
+  };
+
+  useEffect(() => () => stopScan(), []);
+
+  const startScan = async () => {
+    setScanError(null);
+    const BD = (window as any).BarcodeDetector;
+    if (!BD) { setScanError("Tu navegador no soporta escaneo QR por cámara. Usa el código manual."); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      streamRef.current = stream;
+      setScanning(true);
+      setTimeout(async () => {
+        if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play().catch(() => null); }
+        const detector = new BD({ formats: ["qr_code"] });
+        const tick = async () => {
+          if (!streamRef.current || !videoRef.current) return;
+          try {
+            const codes = await detector.detect(videoRef.current);
+            const val = codes?.[0]?.rawValue;
+            if (val) {
+              const code = String(val).trim().toUpperCase();
+              setPickupCode(code);
+              stopScan();
+              setPickupLoading(true);
+              try { const res = await reservationsService.lookup(code); setPickupResult(res); if (!res.length) toast.error("No encontramos ese apartado."); }
+              catch (e) { toast.error(errorMessage(e)); }
+              finally { setPickupLoading(false); }
+              return;
+            }
+          } catch {}
+          if (streamRef.current) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }, 200);
+    } catch (e: any) {
+      setScanError(e?.name === "NotAllowedError" ? "Permiso de cámara denegado. Puedes ingresar el código manualmente." : "No se pudo abrir la cámara. Usa el código manual.");
+      stopScan();
+    }
+  };
+
+  const lookupPickup = async () => {
+    const q = pickupCode.trim();
+    if (!q) return;
+    setPickupLoading(true);
+    try {
+      const res = await reservationsService.lookup(q);
+      setPickupResult(res);
+      if (res.length === 0) toast.error("No encontramos apartados con ese código o nombre.");
+    } catch (e) { toast.error(errorMessage(e)); }
+    finally { setPickupLoading(false); }
+  };
+
+  const confirmPickup = async (code: string) => {
+    setPickupConfirming(code);
+    try {
+      await reservationsService.confirmPickupByCode(code);
+      toast.success("Recogida confirmada");
+      setPickupResult(null);
+      setPickupCode("");
+      query.reload();
+    } catch (e) { toast.error(errorMessage(e)); }
+    finally { setPickupConfirming(null); }
   };
 
   const runAction = async () => {
@@ -118,6 +195,43 @@ export function ReservationsPage() {
       />
 
       <div className="mt-6 space-y-4">
+        <div className="surface p-4 sm:p-5">
+          <h2 className="font-display text-base font-semibold">Validar recogida</h2>
+          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">Escanea el QR (como texto), escribe el código o busca por nombre/teléfono del cliente.</p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <Input value={pickupCode} onChange={(e) => setPickupCode(e.target.value.toUpperCase())} placeholder="BAA-XXXXXX o nombre del cliente" className="sm:max-w-sm" aria-label="Código o nombre para validar recogida" />
+            <Button variant="outline" onClick={() => void lookupPickup()} loading={pickupLoading}>Buscar</Button>
+            <Button variant="outline" onClick={() => scanning ? stopScan() : void startScan()}>{scanning ? "Detener cámara" : "Escanear QR"}</Button>
+          </div>
+          {scanError && <p className="mt-2 text-sm text-rose-600 dark:text-rose-400">{scanError}</p>}
+          {scanning && (
+            <div className="mt-3 overflow-hidden rounded-xl border border-stone-200 dark:border-stone-700">
+              <video ref={videoRef} className="h-56 w-full bg-black object-cover" muted playsInline />
+              <p className="p-2 text-center text-xs text-stone-500">Apunta la cámara al código QR del cliente.</p>
+            </div>
+          )}
+          {pickupResult && pickupResult.length > 0 && (
+            <div className="mt-4 space-y-2">
+              {pickupResult.map((r) => {
+                const canPickup = r.status === "confirmed" || r.status === "pending";
+                return (
+                  <div key={r.id} className="flex flex-col gap-3 rounded-xl border border-stone-200 p-3 dark:border-stone-700 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2"><p className="font-medium text-stone-900 dark:text-white">{r.customer_name}</p><ReservationStatusBadge status={r.status} /></div>
+                      <p className="text-sm text-stone-600 dark:text-stone-300">{r.offer.title} · {r.quantity} ud. · {money(r.offer.price_cents * r.quantity)}</p>
+                      <p className="text-xs text-stone-500">Código: <span className="font-mono font-semibold">{r.public_code}</span> · Límite: {pickupLabel(r.expires_at ?? r.pickup_at)}</p>
+                      {(r.points_redeemed ?? 0) > 0 && <p className="text-xs text-brand-700 dark:text-brand-400">Canjeó {r.points_redeemed} pts</p>}
+                      {(r.status === "confirmed" || r.status === "pending") && <p className="text-xs text-emerald-700 dark:text-emerald-400">Al confirmar recogida se acreditan los puntos configurados.</p>}
+                    </div>
+                    <Button onClick={() => void confirmPickup(r.public_code)} disabled={!canPickup} loading={pickupConfirming === r.public_code} className="sm:shrink-0">
+                      {r.status === "picked_up" ? "Ya recogido" : "Confirmar recogida"}
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
         <div className="surface p-3">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative flex-1">

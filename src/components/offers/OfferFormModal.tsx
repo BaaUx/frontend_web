@@ -37,6 +37,11 @@ const schema = z
       .optional()
       .refine((value) => !value || (Number.isInteger(Number(value)) && Number(value) >= 0), "Usa 0 para sin límite."),
     payment_mode: z.enum(["in_store", "prepaid"]).default("in_store"),
+    points_enabled: z.boolean().default(true),
+    points_award: z.string().optional(),
+    redeem_enabled: z.boolean().default(false),
+    redeem_points_cost: z.string().optional(),
+    redeem_benefit: z.string().max(255, "Máximo 255 caracteres.").optional(),
     expires_at: z.string().min(1, "Elige cuándo vence la oferta."),
     pickup_note: z.string().max(255, "Máximo 255 caracteres.").optional(),
   })
@@ -356,6 +361,26 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
             {...register("description")}
           />
         </Field>
+
+        <div className="rounded-2xl border border-stone-200 p-4 dark:border-stone-700">
+          <p className="text-sm font-semibold text-stone-900 dark:text-white">Puntos de fidelidad</p>
+          <p className="mt-1 text-xs text-stone-500">Configura si esta oferta otorga o permite canjear puntos.</p>
+          <div className="mt-3 space-y-3">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" {...register("points_enabled")} /> Otorga puntos al recoger</label>
+            <Field label="Puntos que otorga" htmlFor="points_award" hint="0 = usar regla general del negocio.">
+              <Input id="points_award" type="number" min={0} inputMode="numeric" {...register("points_award")} />
+            </Field>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" {...register("redeem_enabled")} /> Permite canje de puntos</label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Puntos para canjear" htmlFor="redeem_points_cost">
+                <Input id="redeem_points_cost" type="number" min={0} inputMode="numeric" {...register("redeem_points_cost")} />
+              </Field>
+              <Field label="Beneficio de canje" htmlFor="redeem_benefit">
+                <Input id="redeem_benefit" placeholder="Ej. 10% de descuento" {...register("redeem_benefit")} />
+              </Field>
+            </div>
+          </div>
+        </div>
 
         <Field
           label="Indicaciones para recoger"

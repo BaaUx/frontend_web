@@ -21,6 +21,7 @@ import { SettingsPage } from "@/pages/app/SettingsPage";
 import { LoyaltyPage } from "@/pages/app/LoyaltyPage";
 import { AdminPage } from "@/pages/app/AdminPage";
 import { ValidatePage } from "@/pages/app/ValidatePage";
+import { NotificationsPage } from "@/pages/app/NotificationsPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { BusinessPage } from "@/pages/public/BusinessPage";
 import { AboutPage } from "@/pages/public/AboutPage";
@@ -75,6 +76,7 @@ export function App() {
           <Route path="sucursales" element={<BranchesPage />} />
           <Route path="admin" element={<AdminPage />} />
           <Route path="analitica" element={<AnalyticsPage />} />
+          <Route path="notificaciones" element={<NotificationsPage />} />
           <Route path="ajustes" element={<SettingsPage />} />
         </Route>
       </Routes>

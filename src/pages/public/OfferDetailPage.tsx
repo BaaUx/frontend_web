@@ -17,12 +17,14 @@ import {
   whatsappLink,
 } from "@/lib/utils";
 import { publicService } from "@/services/public.service";
+import { favorites } from "@/lib/favorites";
 import {
   ArrowLeft,
   CalendarClock,
   CheckCircle2,
   Clock3,
   Copy,
+  Heart,
   MapPin,
   MessageCircle,
   PackageX,
@@ -30,12 +32,20 @@ import {
   ShieldCheck,
   Store,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
 export function OfferDetailPage() {
   const { publicId = "" } = useParams();
   const offerQuery = useApi(() => publicService.offer(publicId), [publicId]);
+  const [fav, setFav] = useState(false);
+  useEffect(() => {
+    const sync = () => setFav(favorites.has(publicId));
+    sync();
+    window.addEventListener("baaux:favorites", sync);
+    return () => window.removeEventListener("baaux:favorites", sync);
+  }, [publicId]);
   const offer = offerQuery.data;
   const countdown = useCountdown(offer?.expires_at ?? new Date().toISOString());
 
@@ -105,48 +115,45 @@ export function OfferDetailPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          to="/ofertas"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-500 transition hover:text-stone-900 dark:text-stone-400 dark:hover:text-white"
-        >
+    <div className="mx-auto max-w-7xl px-0 pb-6 sm:px-6 sm:py-6 lg:px-8 lg:py-10">
+      <div className="hidden px-4 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-0">
+        <Link to="/ofertas" className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-500 transition hover:text-stone-900 dark:text-stone-400 dark:hover:text-white">
           <ArrowLeft className="h-4 w-4" /> Volver a ofertas
         </Link>
         <div className="flex items-center gap-2">
-          <Badge variant="success" dot>
-            Reserva con cuenta
-          </Badge>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={share}>
-            <Share2 className="h-4 w-4" /> Compartir
+          <Badge variant="success" dot>Reserva con cuenta</Badge>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => favorites.toggle(publicId)} aria-label={fav ? "Quitar de favoritos" : "Guardar en favoritos"}>
+            <Heart className={cn("h-4 w-4", fav && "fill-rose-500 text-rose-500")} />
           </Button>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={share}><Share2 className="h-4 w-4" /> Compartir</Button>
         </div>
       </div>
 
-      <div className="mt-5 grid gap-8 lg:grid-cols-[1.35fr_1fr] lg:items-start">
+      <div className="mt-0 grid gap-0 sm:mt-5 sm:gap-8 lg:grid-cols-[1.35fr_1fr] lg:items-start">
         <div>
-          <div className="relative overflow-hidden rounded-3xl border border-stone-200 shadow-soft dark:border-stone-800">
-            <ProductImage
-              src={offer.image_url}
-              alt={offer.title}
-              className="aspect-[4/3] w-full"
-            />
-            <div className="absolute left-4 top-4 flex flex-wrap gap-2">
-              {off > 0 && (
-                <span className="rounded-full bg-brand-600 px-3 py-1.5 text-xs font-bold text-white shadow">
-                  -{off}% de descuento
-                </span>
-              )}
-              <span className="rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-stone-700 shadow backdrop-blur dark:bg-stone-900/85 dark:text-stone-200">
-                {offer.category}
-              </span>
+          <div className="relative overflow-hidden sm:rounded-3xl sm:border sm:border-stone-200 sm:shadow-soft sm:dark:border-stone-800">
+            <ProductImage src={offer.image_url} alt={offer.title} className="aspect-[4/4.2] w-full sm:aspect-[4/3]" />
+            <div className="absolute left-3 top-3 flex items-center gap-2 sm:hidden">
+              <Link to="/ofertas" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-sm backdrop-blur dark:bg-stone-900/85 dark:text-stone-200" aria-label="Volver">
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
             </div>
-            <div className="absolute right-4 top-4">
-              <OfferStatusBadge status={offer.status} />
+            <div className="absolute right-3 top-3 flex items-center gap-2">
+              <button type="button" onClick={() => favorites.toggle(publicId)} className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-sm backdrop-blur dark:bg-stone-900/85 dark:text-stone-200 sm:hidden" aria-label={fav ? "Quitar de favoritos" : "Guardar en favoritos"}>
+                <Heart className={cn("h-4 w-4", fav && "fill-rose-500 text-rose-500")} />
+              </button>
+              <button type="button" onClick={share} className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-sm backdrop-blur dark:bg-stone-900/85 dark:text-stone-200 sm:hidden" aria-label="Compartir">
+                <Share2 className="h-4 w-4" />
+              </button>
+              <div className="hidden sm:block"><OfferStatusBadge status={offer.status} /></div>
+            </div>
+            <div className="absolute bottom-3 left-3 flex flex-wrap gap-2">
+              {off > 0 && <span className="rounded-full bg-brand-600 px-3 py-1.5 text-xs font-bold text-white shadow">-{off}% de descuento</span>}
+              <span className="rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-stone-700 shadow backdrop-blur dark:bg-stone-900/85 dark:text-stone-200">{offer.category}</span>
             </div>
           </div>
 
-          <div className="mt-6">
+          <div className="mt-5 px-4 sm:mt-6 sm:px-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <Link
                 to={`/tienda/${offer.business.slug}`}
@@ -164,9 +171,16 @@ export function OfferDetailPage() {
               {offer.title}
             </h1>
 
+            {(countdown.expired || offer.status !== "active" || offer.available_units <= 0) && (
+              <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
+                <p className="text-sm font-semibold">{countdown.expired || offer.status === "expired" ? "Este producto ya caducó" : "Este producto ya no está disponible"}</p>
+                <p className="mt-0.5 text-xs opacity-90">{countdown.expired || offer.status === "expired" ? "La oferta venció y ya no se puede apartar. Puedes explorar otras ofertas disponibles." : "Por el momento no hay unidades disponibles para apartar."}</p>
+              </div>
+            )}
+
             <div className="mt-4 flex flex-wrap items-end gap-x-4 gap-y-2">
               <div className="flex items-baseline gap-2">
-                <span className="font-display text-4xl font-extrabold tracking-tight text-stone-900 dark:text-white">
+                <span className="font-display text-4xl font-extrabold tracking-tight text-brand-700 dark:text-brand-400">
                   {money(offer.price_cents)}
                 </span>
                 {offer.original_price_cents > offer.price_cents && (
@@ -310,7 +324,7 @@ export function OfferDetailPage() {
           </div>
         </div>
 
-        <div className="lg:sticky lg:top-24">
+        <div className="px-4 sm:px-0 lg:sticky lg:top-24">
           <ReservationForm offer={offer} />
           <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-stone-200 bg-white p-4 text-[11px] leading-relaxed text-stone-500 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-400">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" />

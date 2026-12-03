@@ -5,10 +5,11 @@ import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ReservationStatusBadge } from "@/components/ui/StatusBadge";
-import { useApi, useDocumentTitle } from "@/hooks/useApi";
-import { formatDateTime, mapsLink, money, pickupLabel, whatsappLink } from "@/lib/utils";
+import { useApi, useCountdown, useDocumentTitle } from "@/hooks/useApi";
+import { formatDateTime, mapsLink, money, whatsappLink } from "@/lib/utils";
 import { publicService } from "@/services/public.service";
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -26,9 +27,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
 const statusSteps = [
-  { key: "pending", label: "Solicitud recibida", description: "El comercio revisará tu apartado." },
-  { key: "confirmed", label: "Confirmada", description: "Unidades reservadas a tu nombre." },
-  { key: "picked_up", label: "Recogida", description: "Pago y entrega en tienda." },
+  { key: "confirmed", label: "Apartado confirmado", description: "Tu unidad quedó reservada." },
+  { key: "picked_up", label: "Recogida", description: "Entrega confirmada en tienda." },
 ];
 
 export function ReservationPage() {
@@ -128,10 +128,30 @@ export function ReservationPage() {
   const activeIndex = statusSteps.findIndex((step) => step.key === reservation.status);
   const failed = ["rejected", "cancelled", "expired"].includes(reservation.status);
   const total = reservation.offer.price_cents * reservation.quantity;
+  const deadline = reservation.expires_at ?? reservation.pickup_at;
+  const deadlineCountdown = useCountdown(deadline);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:py-12">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-3xl px-4 pb-8 sm:px-6 sm:py-10 lg:py-12">
+      <div className="sticky top-0 z-30 -mx-4 mb-4 flex h-14 items-center gap-2 border-b border-stone-200/60 bg-white/95 px-4 backdrop-blur-md dark:border-stone-800 dark:bg-stone-950/95 sm:hidden">
+        <Link
+          to="/mi-cuenta?tab=pedidos"
+          className="flex h-12 w-12 -ml-2 items-center justify-center rounded-full text-stone-700 transition hover:bg-stone-100 active:bg-stone-200 dark:text-stone-200 dark:hover:bg-stone-800"
+          aria-label="Volver a mis pedidos"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <h1 className="flex-1 font-display text-lg font-bold tracking-tight">Detalle del pedido</h1>
+        <div className="w-10" />
+      </div>
+      <Link
+        to="/mi-cuenta?tab=pedidos"
+        className="mb-4 hidden h-11 w-11 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-100 active:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800 sm:inline-flex"
+        aria-label="Volver a mis pedidos"
+      >
+        <ArrowLeft className="h-5 w-5" />
+      </Link>
+<div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-600 dark:text-brand-400">
             Estado de tu apartado
@@ -156,8 +176,7 @@ export function ReservationPage() {
                     : "El apartado fue cancelado"}
               </h2>
               <p className="mt-1 text-sm text-rose-700/80 dark:text-rose-300/80">
-                Las unidades se liberaron para otros clientes. Puedes volver a intentarlo si la
-                oferta sigue activa.
+                Se terminó el tiempo de recogida. Si la oferta sigue vigente, la unidad puede volver a estar disponible.
               </p>
             </div>
           </div>
@@ -230,14 +249,14 @@ export function ReservationPage() {
           <dl className="mt-5 grid gap-4 rounded-xl bg-stone-50 p-4 text-sm dark:bg-stone-800/50 sm:grid-cols-2">
             <div>
               <dt className="text-[11px] font-semibold uppercase tracking-wide text-stone-400">
-                Recogida
+                Límite de recogida
               </dt>
               <dd className="mt-1 flex items-center gap-1.5 font-medium text-stone-800 dark:text-stone-100">
                 <Clock3 className="h-4 w-4 text-brand-600 dark:text-brand-400" />
-                {pickupLabel(reservation.pickup_at)}
+                {formatDateTime(deadline)}
               </dd>
               <dd className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
-                {formatDateTime(reservation.pickup_at)}
+                {failed ? "Apartado finalizado" : deadlineCountdown.expired ? "Tiempo vencido" : `Te quedan ${deadlineCountdown.label}`}
               </dd>
             </div>
             <div>

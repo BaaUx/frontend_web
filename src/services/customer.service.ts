@@ -29,4 +29,11 @@ export const customerReservationsService = {
     http.get<{ items: import("@/types").Reservation[]; total: number; page: number; pages: number; page_size: number }>(
       `/customer/reservations?page=${page}&page_size=${pageSize}`,
     ),
+  cancel: (code: string) => http.post<import("@/types").Reservation>(`/customer/reservations/${code}/cancel`),
+};
+
+export const customerFavoritesService = {
+  list: () => http.get<{ items: string[] }>("/customer/favorites"),
+  add: (publicId: string) => http.post<{ public_id: string; favorited: boolean }>(`/customer/favorites/${publicId}`),
+  remove: (publicId: string) => http.delete<{ public_id: string; favorited: boolean }>(`/customer/favorites/${publicId}`),
 };

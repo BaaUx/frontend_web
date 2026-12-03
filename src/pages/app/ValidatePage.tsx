@@ -4,26 +4,48 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ReservationStatusBadge } from "@/components/ui/StatusBadge";
-import { useAuth } from "@/context/AuthContext";
 import { useDocumentTitle } from "@/hooks/useApi";
 import { errorMessage, money, pickupLabel } from "@/lib/utils";
 import { reservationsService } from "@/services/reservations.service";
 import type { Reservation } from "@/types";
-import { Camera, CheckCircle2, Search, XCircle } from "lucide-react";
+import { Camera, CheckCircle2, Clock3, PackageCheck, Search, ShieldCheck, XCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
+function useNowTick(active: boolean) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [active]);
+  return now;
+}
+
+function remainingLabel(expiresAt: string | null | undefined, now: number) {
+  if (!expiresAt) return "Sin límite";
+  const ms = new Date(expiresAt).getTime() - now;
+  if (ms <= 0) return "Vencido";
+  const m = Math.floor(ms / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  return `${Math.floor(m / 60)}h ${m % 60}m ${s}s`;
+}
+
 export function ValidatePage() {
-  useDocumentTitle("Validar compra");
-  const { business } = useAuth();
-  const [query, setQuery] = useState("");
+  useDocumentTitle("Validar recogida");
+  const [searchParams] = useSearchParams();
+  const [query, setQuery] = useState(searchParams.get("q") ?? "");
   const [results, setResults] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(false);
-  const [redeeming, setRedeeming] = useState<number | null>(null);
-  const [correcting, setCorrecting] = useState<number | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<Reservation | null>(null);
+  const [success, setSuccess] = useState<Reservation | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const now = useNowTick(results.some((r) => r.status === "confirmed" || r.status === "pending"));
 
   const stopScan = () => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -32,12 +54,14 @@ export function ValidatePage() {
   };
 
   const doLookup = async (q: string) => {
-    if (!q.trim()) return;
+    const term = q.trim();
+    if (!term) return;
     setLoading(true);
+    setSuccess(null);
     try {
-      const data = await reservationsService.lookup(q.trim());
+      const data = await reservationsService.lookup(term);
       setResults(data);
-      if (data.length === 0) toast.info("No encontramos compras con ese dato.");
+      if (data.length === 0) toast.info("No encontramos apartados con ese dato.");
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -45,197 +69,164 @@ export function ValidatePage() {
     }
   };
 
-  const redeem = async (reservation: Reservation) => {
-    setRedeeming(reservation.id);
-    try {
-      const updated = await reservationsService.redeem(reservation.id);
-      setResults((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
-      toast.success("Entrega registrada");
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setRedeeming(null);
-    }
-  };
-
-  const correct = async (reservation: Reservation) => {
-    setCorrecting(reservation.id);
-    try {
-      const updated = await reservationsService.correctDelivery(reservation.id);
-      setResults((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
-      toast.success("Entrega corregida y puntos revertidos");
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setCorrecting(null);
-    }
-  };
-
-  // Camera scan using BarcodeDetector when available
   useEffect(() => {
-    if (!scanning) return;
-    let raf = 0;
-    (async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-        streamRef.current = stream;
-        if (videoRef.current) videoRef.current.srcObject = stream;
-        const detector = "BarcodeDetector" in window ? new (window as unknown as { BarcodeDetector: new (o: { formats: string[] }) => { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> } }).BarcodeDetector({ formats: ["qr_code"] }) : null;
-        if (!detector) {
-          toast.info("Tu navegador no soporta escaneo. Usa el código manual.");
-          return;
-        }
+    const q = searchParams.get("q");
+    if (q) void doLookup(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => () => stopScan(), []);
+
+  const startScan = async () => {
+    setScanError(null);
+    const BD = (window as any).BarcodeDetector;
+    if (!BD) { setScanError("Tu navegador no soporta escaneo QR por cámara. Usa el código manual."); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      streamRef.current = stream;
+      setScanning(true);
+      setTimeout(async () => {
+        if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play().catch(() => null); }
+        const detector = new BD({ formats: ["qr_code"] });
         const tick = async () => {
-          if (!videoRef.current) return;
+          if (!streamRef.current || !videoRef.current) return;
           try {
             const codes = await detector.detect(videoRef.current);
-            if (codes.length) {
-              const value = codes[0].rawValue;
+            const val = codes?.[0]?.rawValue;
+            if (val) {
+              const code = String(val).trim().toUpperCase();
+              setQuery(code);
               stopScan();
-              setQuery(value);
-              doLookup(value);
+              await doLookup(code);
               return;
             }
-          } catch {
-            /* ignore */
-          }
-          raf = requestAnimationFrame(tick);
+          } catch {}
+          if (streamRef.current) requestAnimationFrame(tick);
         };
-        raf = requestAnimationFrame(tick);
-      } catch {
-        toast.error("No pudimos acceder a la cámara.");
-        setScanning(false);
-      }
-    })();
-    return () => {
-      cancelAnimationFrame(raf);
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    };
-  }, [scanning]);
+        requestAnimationFrame(tick);
+      }, 200);
+    } catch (e: any) {
+      setScanError(e?.name === "NotAllowedError" ? "Permiso de cámara denegado. Ingresa el código manualmente." : "No se pudo abrir la cámara. Usa el código manual.");
+      stopScan();
+    }
+  };
+
+  const confirmPickup = async (r: Reservation) => {
+    setConfirming(r.public_code);
+    try {
+      const updated = await reservationsService.confirmPickupByCode(r.public_code);
+      setResults((prev) => prev.map((x) => (x.public_code === updated.public_code ? updated : x)));
+      setSuccess(updated);
+      setConfirmTarget(null);
+      toast.success("Entrega confirmada correctamente.");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setConfirming(null);
+    }
+  };
+
+  const selected = confirmTarget;
 
   return (
     <>
-      <PageHeader
-        eyebrow="Mostrador"
-        title="Validar compra"
-        description="Escanea el QR, escribe el código o busca al cliente por nombre."
-      />
+      <PageHeader eyebrow="Mostrador" title="Validar recogida" description="Escanea el QR, ingresa el código o busca por nombre/teléfono. Verifica los datos antes de confirmar la entrega." />
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_1.3fr]">
+      <div className="mt-6 grid gap-4 xl:grid-cols-[1fr_1.4fr]">
         <Card>
-          <CardHeader>
-            <CardTitle>Buscar compra</CardTitle>
-          </CardHeader>
+          <CardHeader><CardTitle>Buscar apartado</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div className="flex gap-2">
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Código BAA-… o nombre del cliente"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") doLookup(query);
-                }}
-              />
-              <Button onClick={() => doLookup(query)} loading={loading} className="gap-1.5">
-                <Search className="h-4 w-4" /> Buscar
-              </Button>
+              <Input value={query} onChange={(e) => setQuery(e.target.value.toUpperCase())} placeholder="BAA-XXXXXX o nombre/teléfono" onKeyDown={(e) => { if (e.key === "Enter") void doLookup(query); }} />
+              <Button onClick={() => void doLookup(query)} loading={loading} className="gap-1.5"><Search className="h-4 w-4" /> Buscar</Button>
             </div>
-
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="gap-1.5"
-                onClick={() => setScanning((v) => !v)}
-              >
-                <Camera className="h-4 w-4" /> {scanning ? "Detener cámara" : "Escanear QR"}
-              </Button>
+              <Button variant="outline" className="gap-1.5" onClick={() => scanning ? stopScan() : void startScan()}><Camera className="h-4 w-4" /> {scanning ? "Detener cámara" : "Escanear QR"}</Button>
             </div>
-
+            {scanError && <p className="text-sm text-rose-600 dark:text-rose-400">{scanError}</p>}
             {scanning && (
               <div className="overflow-hidden rounded-xl border border-stone-200 bg-black dark:border-stone-700">
                 <video ref={videoRef} autoPlay playsInline muted className="h-56 w-full object-cover" />
+                <p className="p-2 text-center text-xs text-stone-400">Apunta la cámara al código QR del cliente.</p>
               </div>
             )}
-
-            <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
-              También puedes dictar el código al cliente y escribirlo aquí. Todos los métodos usan
-              la misma validación.
-            </p>
+            <p className="text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">La validación final se hace en backend: estado, comercio, vencimiento e idempotencia.</p>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Resultados</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {results.length === 0 ? (
-              <EmptyState
-                icon={Search}
-                title="Sin resultados"
-                description="Busca por código, nombre o teléfono para ver las compras del cliente."
-              />
-            ) : (
-              results.map((r) => {
-                const canRedeem = r.status === "pending" || r.status === "confirmed";
+        <div className="space-y-4">
+          {success && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+              <div className="flex items-start gap-3">
+                <CheckCircle2 className="mt-0.5 h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+                <div>
+                  <p className="font-semibold text-emerald-900 dark:text-emerald-200">Entrega confirmada correctamente</p>
+                  <p className="text-sm text-emerald-800/80 dark:text-emerald-300/80">El apartado {success.public_code} fue marcado como recogido{(success.points_awarded ?? 0) > 0 ? ` y se acreditaron ${success.points_awarded} puntos.` : "."}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <Card>
+            <CardHeader><CardTitle>Resultados</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              {results.length === 0 ? (
+                <EmptyState icon={Search} title="Sin resultados" description="Busca por código, nombre o teléfono para validar una recogida." />
+              ) : results.map((r) => {
+                const canPickup = r.status === "pending" || r.status === "confirmed";
+                const expired = r.status === "expired" || (r.expires_at ? new Date(r.expires_at).getTime() < now : false);
                 return (
                   <div key={r.id} className="rounded-xl border border-stone-200 p-4 dark:border-stone-700">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-                          {r.offer.business_name ?? "Comercio"}
-                        </p>
-                        <h3 className="font-display text-base font-bold">{r.offer.title}</h3>
-                        <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
-                          {r.customer_name} · {r.quantity} unidad{r.quantity === 1 ? "" : "es"} · {money(r.offer.price_cents * r.quantity)}
-                        </p>
-                      </div>
-                      <ReservationStatusBadge status={r.status} />
-                    </div>
-                    <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
-                      Código {r.public_code} · Recogida {pickupLabel(r.pickup_at)}
-                    </p>
-                    {r.status === "picked_up" && (
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Ya entregado
-                        </p>
-                        {business?.is_admin && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            loading={correcting === r.id}
-                            onClick={() => correct(r)}
-                          >
-                            Corregir entrega
-                          </Button>
+                    <div className="flex flex-col gap-4 sm:flex-row">
+                      <img src={r.offer.image_url || "/placeholder-offer.svg"} alt="" className="h-24 w-24 rounded-xl object-cover bg-stone-100 dark:bg-stone-800" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">{r.public_code}</p>
+                            <h3 className="font-display text-base font-bold text-stone-900 dark:text-white">{r.offer.title}</h3>
+                            <p className="text-sm text-stone-500 dark:text-stone-400">{r.customer_name} · {r.customer_phone}</p>
+                          </div>
+                          <ReservationStatusBadge status={expired && r.status !== "picked_up" ? "expired" : r.status} />
+                        </div>
+                        <dl className="mt-3 grid gap-2 text-xs text-stone-600 dark:text-stone-400 sm:grid-cols-2">
+                          <div><dt className="font-medium text-stone-500">Cantidad</dt><dd>{r.quantity} ud. · {money(r.offer.price_cents * r.quantity)}</dd></div>
+                          <div><dt className="font-medium text-stone-500">Apartado</dt><dd>{new Date(r.created_at).toLocaleString("es-MX")}</dd></div>
+                          <div><dt className="font-medium text-stone-500">Límite recogida</dt><dd>{pickupLabel(r.expires_at ?? r.pickup_at)}</dd></div>
+                          <div><dt className="font-medium text-stone-500">Tiempo restante</dt><dd className={expired ? "text-rose-600" : "text-amber-600 dark:text-amber-400"}><Clock3 className="mr-1 inline h-3.5 w-3.5" />{remainingLabel(r.expires_at ?? r.pickup_at, now)}</dd></div>
+                          <div><dt className="font-medium text-stone-500">Puntos a recibir</dt><dd>{(r.points_awarded ?? 0) > 0 ? `${r.points_awarded} acreditados` : "Según configuración de la oferta"}</dd></div>
+                          <div><dt className="font-medium text-stone-500">Canje aplicado</dt><dd>{(r.points_redeemed ?? 0) > 0 ? `${r.points_redeemed} pts` : "Ninguno"}</dd></div>
+                        </dl>
+                        {r.status === "picked_up" && <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" /> Producto recogido</p>}
+                        {r.status === "cancelled" && <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400"><XCircle className="h-3.5 w-3.5" /> Apartado cancelado</p>}
+                        {expired && r.status !== "picked_up" && r.status !== "cancelled" && <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400"><XCircle className="h-3.5 w-3.5" /> Apartado vencido</p>}
+                        {canPickup && !expired && (
+                          <div className="mt-4">
+                            <Button className="gap-1.5" onClick={() => setConfirmTarget(r)}><PackageCheck className="h-4 w-4" /> Confirmar entrega</Button>
+                          </div>
                         )}
                       </div>
-                    )}
-                    {r.status === "expired" && (
-                      <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
-                        <XCircle className="h-3.5 w-3.5" /> Reserva vencida
-                      </p>
-                    )}
-                    {canRedeem && (
-                      <div className="mt-3">
-                        <Button
-                          onClick={() => redeem(r)}
-                          loading={redeeming === r.id}
-                          className="gap-1.5"
-                        >
-                          <CheckCircle2 className="h-4 w-4" /> Confirmar entrega
-                        </Button>
-                      </div>
-                    )}
+                    </div>
                   </div>
                 );
-              })
-            )}
-          </CardContent>
-        </Card>
+              })}
+            </CardContent>
+          </Card>
+        </div>
       </div>
+
+      {selected && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-stone-950/40 p-0 sm:items-center sm:p-4">
+          <div className="w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-xl dark:bg-stone-900 sm:rounded-3xl">
+            <div className="flex items-center gap-2 text-brand-700 dark:text-brand-400"><ShieldCheck className="h-5 w-5" /><span className="text-sm font-semibold">Confirmar antes de entregar</span></div>
+            <h2 className="mt-2 font-display text-lg font-bold">¿Confirmar recogida?</h2>
+            <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">Vas a marcar como recogido el apartado <span className="font-mono font-semibold">{selected.public_code}</span> de <strong>{selected.customer_name}</strong> ({selected.quantity} ud. de {selected.offer.title}). Esta acción descuenta stock y acredita puntos.</p>
+            <div className="mt-5 flex gap-2">
+              <Button variant="outline" className="flex-1 rounded-full" onClick={() => setConfirmTarget(null)}>Volver</Button>
+              <Button className="flex-1 rounded-full" loading={confirming === selected.public_code} onClick={() => void confirmPickup(selected)}>Sí, confirmar entrega</Button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

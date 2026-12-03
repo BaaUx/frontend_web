@@ -10,6 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useApi, useDocumentTitle } from "@/hooks/useApi";
 import { money, percent, pickupLabel, relativeTime } from "@/lib/utils";
 import { dashboardService } from "@/services/dashboard.service";
+import { notificationsService } from "@/services/notifications.service";
 import {
   ArrowRight,
   BellRing,
@@ -26,6 +27,7 @@ export function DashboardPage() {
   useDocumentTitle("Panel");
   const { business, user } = useAuth();
   const query = useApi(() => dashboardService.get(), []);
+  const notifications = useApi(() => notificationsService.businessList(), []);
   const data = query.data;
 
   const firstName = (user?.full_name ?? "").split(" ")[0];
@@ -112,6 +114,23 @@ export function DashboardPage() {
           </>
         )}
       </div>
+
+      {notifications.data && notifications.data.length > 0 && (
+        <Card className="mt-5">
+          <CardHeader className="flex flex-row items-center justify-between gap-3">
+            <CardTitle className="text-base">Notificaciones recientes</CardTitle>
+            <Button variant="ghost" size="sm" onClick={async () => { await notificationsService.businessReadAll(); notifications.reload(); }}>Marcar leídas</Button>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {notifications.data.slice(0,6).map((n) => (
+              <div key={n.id} className={`rounded-xl border p-3 text-sm ${n.read_at ? "border-stone-200 dark:border-stone-800" : "border-brand-200 bg-brand-50/40 dark:border-brand-800 dark:bg-brand-500/10"}`}>
+                <p className="font-medium text-stone-900 dark:text-white">{n.title}</p>
+                <p className="text-stone-500 dark:text-stone-400">{n.body}</p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Card>

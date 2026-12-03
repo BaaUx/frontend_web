@@ -3,7 +3,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { cn } from "@/lib/utils";
-import { ArrowRight, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound, X } from "lucide-react";
+import { ArrowRight, Award, Bell, LogOut, Moon, Sun, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -14,10 +14,12 @@ export function PublicNavbar() {
   const { isAuthenticated } = useAuth();
   const { isAuthenticated: isCustomer, customer, logout: logoutCustomer } = useCustomerAuth();
   const { theme, toggleTheme } = useTheme();
-  const [open, setOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const isHome = location.pathname === "/";
+  const hideMobileNav = !isHome;
   // Keep the comercio flow on shared pages such as /quienes-somos.
   const businessState = (location.state as { flow?: string } | null)?.flow === "comercio";
   const isBusinessContext = location.pathname.startsWith("/comercios") || businessState;
@@ -31,7 +33,6 @@ export function PublicNavbar() {
     setLoggingOut(true);
     try {
       logoutCustomer();
-      setOpen(false);
       navigate("/", { replace: true });
     } finally {
       setLoggingOut(false);
@@ -122,7 +123,6 @@ export function PublicNavbar() {
   const isLinkActive = (link: NavLink) => link.id === activeId;
 
   const handleNavClick = (link: NavLink) => {
-    setOpen(false);
     if (link.hash && location.pathname === (isBusinessContext ? "/comercios" : "/")) {
       const id = link.hash.replace("#", "");
       if (id === "inicio") {
@@ -133,38 +133,42 @@ export function PublicNavbar() {
     }
   };
 
+  useEffect(() => { setNotifOpen(false); }, [location.pathname]);
+
   return (
-    <header className="border-b border-stone-200/60 bg-white/80 backdrop-blur-md dark:border-stone-800 dark:bg-stone-950/80">
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link to="/" aria-label="baaUx, inicio" className="flex shrink-0 items-center">
-          <Logo />
-        </Link>
+    <>
+      {/* Desktop navbar */}
+      <header className="hidden border-b border-stone-200/60 bg-white/80 backdrop-blur-md dark:border-stone-800 dark:bg-stone-950/80 md:block">
+        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <Link to="/" aria-label="baaUx, inicio" className="flex shrink-0 items-center">
+            <Logo />
+          </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
-          {activeLinks.map((link) => {
-            const active = isLinkActive(link);
-            return (
-              <Link
-                key={link.label}
-                to={link.to}
-                state={link.state}
-                onClick={() => handleNavClick(link)}
-                className={cn(
-                  "group relative rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200",
-                  active
-                    ? "text-brand-700 dark:text-brand-400"
-                    : "text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white",
-                )}
-              >
-                <span className="relative z-10">{link.label}</span>
-                {active && <span className="absolute inset-x-2 -bottom-1 h-0.5 rounded-full bg-brand-600 dark:bg-brand-400" />}
-              </Link>
-            );
-          })}
-        </nav>
+          <nav className="hidden items-center gap-1 md:flex">
+            {activeLinks.map((link) => {
+              const active = isLinkActive(link);
+              return (
+                <Link
+                  key={link.label}
+                  to={link.to}
+                  state={link.state}
+                  onClick={() => handleNavClick(link)}
+                  className={cn(
+                    "group relative rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200",
+                    active
+                      ? "text-brand-700 dark:text-brand-400"
+                      : "text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white",
+                  )}
+                >
+                  <span className="relative z-10">{link.label}</span>
+                  {active && <span className="absolute inset-x-2 -bottom-1 h-0.5 rounded-full bg-brand-600 dark:bg-brand-400" />}
+                </Link>
+              );
+            })}
+          </nav>
 
-        <div className="flex items-center gap-1.5">
-          <button
+          <div className="flex items-center gap-1.5">
+            <button
               type="button"
               onClick={toggleTheme}
               className="flex h-10 w-10 items-center justify-center rounded-xl text-stone-500 transition hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-white"
@@ -173,117 +177,81 @@ export function PublicNavbar() {
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
-          {isAuthenticated ? (
-            <Link to="/app" className="hidden sm:block">
-              <Button size="sm" variant="secondary" className="gap-1.5 rounded-full">
-                Ir al panel <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-          ) : isCustomer ? (
-            <div className="hidden items-center gap-2 sm:flex">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-700 dark:bg-stone-800 dark:text-stone-200">
-                <UserRound className="h-3.5 w-3.5" />
-                {customerName}
-              </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="gap-1.5 text-stone-500 hover:text-rose-600 dark:text-stone-400 dark:hover:text-rose-400"
-                onClick={handleCustomerLogout}
-                loading={loggingOut}
-              >
-                {!loggingOut && <LogOut className="h-4 w-4" />}
-                Cerrar sesión
-              </Button>
-            </div>
-          ) : (
-            <div className="hidden items-center gap-1.5 sm:flex">
-              <Link to={loginPath}>
-                <Button variant="ghost" size="sm">
-                  Iniciar sesión
-                </Button>
-              </Link>
-              <Link to={registerPath}>
-                <Button size="sm" className="rounded-full">
-                  Crear cuenta
-                </Button>
-              </Link>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setOpen((value) => !value)}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-stone-600 transition hover:bg-stone-200/60 dark:text-stone-300 dark:hover:bg-stone-800 md:hidden"
-            aria-label="Abrir menú"
-            aria-expanded={open}
-          >
-            {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-          </button>
-        </div>
-      </div>
-
-      <div
-        className={cn(
-          "mx-auto grid max-w-7xl overflow-hidden rounded-2xl border border-stone-200 bg-white transition-all duration-300 md:hidden dark:border-stone-800 dark:bg-stone-950",
-          open ? "max-h-96 opacity-100" : "max-h-0 border-transparent opacity-0",
-        )}
-      >
-        <div className="space-y-1 px-3 py-3">
-          {activeLinks.map((link) => (
-            <Link
-              key={link.label}
-              to={link.to}
-              state={link.state}
-              onClick={() => handleNavClick(link)}
-              className={cn(
-                "block rounded-xl px-3 py-2.5 text-sm font-medium transition",
-                isLinkActive(link)
-                  ? "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-400"
-                  : "text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-white",
-              )}
-            >
-              {link.label}
-            </Link>
-          ))}
-          <div className="flex flex-col gap-2 border-t border-stone-200 pt-3 dark:border-stone-800">
             {isAuthenticated ? (
-              <Link to="/app" onClick={() => setOpen(false)}>
-                <Button className="w-full gap-2 rounded-full">
-                  <LayoutDashboard className="h-4 w-4" /> Ir al panel
+              <Link to="/app" className="hidden sm:block">
+                <Button size="sm" variant="secondary" className="gap-1.5 rounded-full">
+                  Ir al panel <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
             ) : isCustomer ? (
-              <>
-                <div className="flex items-center gap-2 px-3 py-1 text-sm font-medium text-stone-700 dark:text-stone-200">
-                  <UserRound className="h-4 w-4 text-stone-400" />
-                  {customer?.full_name || "Mi cuenta"}
-                </div>
+              <div className="hidden items-center gap-2 sm:flex">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-700 dark:bg-stone-800 dark:text-stone-200">
+                  <UserRound className="h-3.5 w-3.5" />
+                  {customerName}
+                </span>
                 <Button
-                  variant="outline"
-                  className="w-full gap-2 text-rose-600 hover:text-rose-700 dark:text-rose-400"
+                  size="sm"
+                  variant="ghost"
+                  className="gap-1.5 text-stone-500 hover:text-rose-600 dark:text-stone-400 dark:hover:text-rose-400"
                   onClick={handleCustomerLogout}
                   loading={loggingOut}
                 >
                   {!loggingOut && <LogOut className="h-4 w-4" />}
                   Cerrar sesión
                 </Button>
-              </>
+              </div>
             ) : (
-              <>
-                <Link to={loginPath} onClick={() => setOpen(false)}>
-                  <Button variant="outline" className="w-full">
-                    Iniciar sesión
-                  </Button>
+              <div className="hidden items-center gap-1.5 sm:flex">
+                <Link to={loginPath}>
+                  <Button variant="ghost" size="sm">Iniciar sesión</Button>
                 </Link>
-                <Link to={registerPath} onClick={() => setOpen(false)}>
-                  <Button className="w-full rounded-full">Crear cuenta</Button>
+                <Link to={registerPath}>
+                  <Button size="sm" className="rounded-full">Crear cuenta</Button>
                 </Link>
-              </>
+              </div>
             )}
           </div>
         </div>
-      </div>
-    </header>
+      </header>
+
+      {/* Mobile navbar: only on Home */}
+      {!hideMobileNav && (
+        <header className="sticky top-0 z-40 border-b border-stone-200/60 bg-white/95 backdrop-blur-md dark:border-stone-800 dark:bg-stone-950/95 md:hidden">
+          <div className="flex h-14 items-center justify-between px-4">
+            <Link to="/" aria-label="baaUx, inicio" className="flex shrink-0 items-center">
+              <Logo />
+            </Link>
+            <div className="flex items-center gap-0.5">
+              <Link
+                to="/mi-cuenta?tab=puntos"
+                className="flex h-12 w-12 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-100 active:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800"
+                aria-label="Puntos y recompensas"
+              >
+                <Award className="h-5 w-5" />
+              </Link>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((v) => !v)}
+                  className="flex h-12 w-12 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-100 active:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800"
+                  aria-label="Notificaciones"
+                >
+                  <Bell className="h-5 w-5" />
+                </button>
+                {notifOpen && (
+                  <>
+                    <button type="button" className="fixed inset-0 z-40 cursor-default" aria-label="Cerrar notificaciones" onClick={() => setNotifOpen(false)} />
+                    <div className="absolute right-0 top-full z-50 mt-1 w-72 rounded-2xl border border-stone-200 bg-white p-4 shadow-lg dark:border-stone-700 dark:bg-stone-900">
+                      <p className="text-sm font-semibold text-stone-900 dark:text-white">Notificaciones</p>
+                      <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">No tienes notificaciones por ahora.</p>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </header>
+      )}
+    </>
   );
 }

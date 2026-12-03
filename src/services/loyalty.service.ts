@@ -7,7 +7,7 @@ export const loyaltyService = {
   redeem: (id: number) => http.post<{ code: string; status: string }>(`/customer/rewards/${id}/redeem`),
   businessRewards: () => http.get<{ id: number; name: string; points_cost: number; stock: number; is_active: boolean }[]>("/business/rewards"),
   createReward: (payload: { name: string; description?: string; points_cost: number; stock: number }) => http.post("/business/rewards", payload),
-  businessMovements: () => http.get<{ id: number; customer_id: number; delta: number; reason: string; reference: string | null; created_at: string }[]>("/business/movements"),
+  businessMovements: () => http.get<{ id: number; customer_id: number; customer_name?: string; delta: number; reason: string; reference: string | null; reservation_code?: string | null; offer_title?: string | null; created_at: string }[]>("/business/movements"),
   configure: (payload: { loyalty_enabled: boolean; points_per_currency: number; points_per_purchase: number }) => http.patch("/business/loyalty", payload),
 };
 

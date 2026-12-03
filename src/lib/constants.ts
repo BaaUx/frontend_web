@@ -41,7 +41,7 @@ export const OFFER_STATUS_LABEL: Record<string, string> = {
 
 export const RESERVATION_STATUS_LABEL: Record<string, string> = {
   pending: "Pendiente",
-  confirmed: "Confirmada",
+  confirmed: "Pendiente de recogida",
   picked_up: "Recogida",
   rejected: "Rechazada",
   cancelled: "Cancelada",
@@ -51,7 +51,7 @@ export const RESERVATION_STATUS_LABEL: Record<string, string> = {
 export const RESERVATION_TABS = [
   { value: "", label: "Todas" },
   { value: "pending", label: "Pendientes" },
-  { value: "confirmed", label: "Confirmadas" },
+  { value: "confirmed", label: "Por recoger" },
   { value: "picked_up", label: "Recogidas" },
   { value: "rejected", label: "Rechazadas" },
   { value: "cancelled", label: "Canceladas" },

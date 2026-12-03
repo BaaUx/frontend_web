@@ -83,6 +83,11 @@ export interface OfferPublic {
   original_price_cents: number;
   available_units: number;
   max_per_customer: number;
+  points_enabled: boolean;
+  points_award: number;
+  redeem_enabled: boolean;
+  redeem_points_cost: number;
+  redeem_benefit: string | null;
   pickup_note: string | null;
   status: OfferStatus;
   expires_at: string;
@@ -128,6 +133,9 @@ export interface Reservation {
   cancelled_at: string | null;
   cancellation_reason: string | null;
   customer_id: number | null;
+  points_redeemed?: number;
+  redeem_discount_cents?: number;
+  points_awarded?: number;
   offer: ReservationOffer;
 }
 
@@ -137,9 +145,13 @@ export interface PublicReservation {
   customer_name: string;
   quantity: number;
   pickup_at: string;
+  expires_at: string | null;
   notes: string | null;
   status: ReservationStatus;
   created_at: string;
+  points_redeemed?: number;
+  redeem_discount_cents?: number;
+  points_awarded?: number;
   offer: ReservationOffer;
   business: PublicBusiness;
 }

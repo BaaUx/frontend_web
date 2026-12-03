@@ -191,7 +191,7 @@ export function OffersPage() {
           </div>
         ) : query.data && query.data.items.length > 0 ? (
           <>
-            <div className="surface overflow-hidden">
+            <div className="surface overflow-hidden lg:overflow-visible">
               <OffersTable
                 offers={query.data.items}
                 onEdit={openEdit}
