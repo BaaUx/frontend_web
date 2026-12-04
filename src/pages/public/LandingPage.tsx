@@ -1,333 +1,303 @@
-import { motion, useReducedMotion } from "framer-motion";
-import { AnimatedSpheres } from "@/components/public/AnimatedSpheres";
 import { MobileHome } from "@/components/public/MobileHome";
-import { OfferCard } from "@/components/public/OfferCard";
-import { PulseMockup } from "@/components/public/PulseMockup";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { useApi, useDocumentTitle } from "@/hooks/useApi";
-import { CATEGORIES } from "@/lib/constants";
-import { publicService } from "@/services/public.service";
+import { useDocumentTitle } from "@/hooks/useApi";
 import {
-  Apple,
   ArrowRight,
-  Carrot,
   CheckCircle2,
   Clock3,
-  Cookie,
-  CupSoda,
   Gift,
   MapPin,
-  Milk,
-  Package,
   QrCode,
-  Search,
   ShieldCheck,
   ShoppingBasket,
   Sparkles,
   Store,
-  Zap,
+  Wallet,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { QRCodeSVG } from "qrcode.react";
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] } },
-};
+const customerPoints = [
+  "Explora las ofertas flash del día en Mérida.",
+  "Aparta por 1 hora sin pagar en línea.",
+  "Acumula puntos en los comercios que participan.",
+];
 
-const stagger = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.12 } },
-};
+const merchantPoints = [
+  "Publica ofertas del día y mueve tu inventario.",
+  "Valida apartados con QR o código en tienda.",
+  "Fideliza clientes con puntos por comercio.",
+];
 
 const steps = [
-  { icon: Search, title: "Descubre", description: "Explora ofertas de comercios de tu colonia: fruta, pan, abarrotes y más." },
-  { icon: ShoppingBasket, title: "Aparta", description: "Elige unidades y hora de recogida. Sin pagar en línea." },
-  { icon: QrCode, title: "Recoge", description: "Muestra tu código QR o dicta tu código en la tienda y paga al recoger." },
-  { icon: Gift, title: "Gana puntos", description: "En comercios con programa de recompensas, acumula puntos por tus compras." },
+  {
+    icon: Clock3,
+    title: "1. Aparta en segundos",
+    description: "Elige tus productos y reserva. Tu apartado queda vigente 1 hora.",
+  },
+  {
+    icon: QrCode,
+    title: "2. Muestra tu código",
+    description: "Presenta tu código o QR en la tienda para validar el apartado.",
+  },
+  {
+    icon: Wallet,
+    title: "3. Paga al recoger",
+    description: "Paga directamente en tienda y suma puntos del comercio.",
+  },
 ];
 
-const benefits = [
-  { icon: Zap, title: "Precios especiales reales", description: "Aprovecha productos de temporada, pan del día y abarrotes a mejor precio." },
-  { icon: ShieldCheck, title: "Sin pagos en línea", description: "Apartas ahora y pagas directamente en la tienda al recoger." },
-  { icon: Clock3, title: "Recogida a tu ritmo", description: "Elige la hora que mejor te acomode dentro de la vigencia de la oferta." },
-  { icon: Store, title: "Apoya lo local", description: "Cada compra ayuda a un comercio de tu colonia a recuperar valor." },
-];
+function RoleCardCustomer() {
+  return (
+    <article className="flex h-full flex-col rounded-3xl border border-brand-200 bg-white p-6 shadow-soft ring-1 ring-brand-100 dark:border-brand-500/30 dark:bg-stone-900 dark:ring-brand-500/10 sm:p-7">
+      <span className="inline-flex w-fit items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-700 dark:bg-brand-500/10 dark:text-brand-400">
+        <ShoppingBasket className="h-3.5 w-3.5" /> Para clientes
+      </span>
+      <h2 className="mt-4 font-display text-2xl font-black tracking-tight text-stone-900 dark:text-white">
+        Soy cliente
+      </h2>
+      <p className="mt-2 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
+        Encuentra ofertas de hoy cerca de ti, aparta sin pagar en línea y recoge cuando te convenga.
+      </p>
+      <ul className="mt-5 space-y-2.5">
+        {customerPoints.map((point) => (
+          <li key={point} className="flex items-start gap-2 text-sm text-stone-700 dark:text-stone-300">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" />
+            <span>{point}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-auto pt-6">
+        <Link to="/ofertas" className="block">
+          <Button size="lg" className="w-full gap-2">
+            Explorar ofertas de hoy <ArrowRight className="h-4 w-4" />
+          </Button>
+        </Link>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
+          <Link to="/cliente/login" className="font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-400">
+            Iniciar sesión
+          </Link>
+          <span className="text-stone-300 dark:text-stone-700">·</span>
+          <Link to="/cliente/registro" className="font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-400">
+            Crear cuenta de cliente
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
 
-const faqs = [
-  { question: "¿Necesito crear una cuenta para comprar?", answer: "Sí. Crea una cuenta gratis una sola vez: con ella puedes apartar en cualquier comercio, ver tus códigos QR, tu historial y acumular puntos." },
-  { question: "¿Cómo pago?", answer: "El pago y la entrega ocurren en la tienda. Apartas en baaUx y pagas al recoger." },
-  { question: "¿Cómo canjeo mi compra?", answer: "Muestra el código QR o dicta tu código de reserva al empleado. Él valida y entrega el producto." },
-  { question: "¿Qué pasa si no puedo recoger?", answer: "Puedes cancelar tu reserva desde tu código. Si sigue pendiente dos horas después de la hora acordada, el sistema la marca como vencida." },
-  { question: "¿Cómo acumulo puntos?", answer: "En los comercios que tengan activo su programa de recompensas, tus compras suman puntos. Cada negocio tiene sus propias reglas y tus saldos no se mezclan." },
-];
+function RoleCardMerchant() {
+  return (
+    <article className="flex h-full flex-col rounded-3xl border border-stone-800 bg-stone-900 p-6 text-white shadow-soft dark:border-stone-700 dark:bg-stone-900 sm:p-7">
+      <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-200">
+        <Store className="h-3.5 w-3.5" /> Para comercios
+      </span>
+      <h2 className="mt-4 font-display text-2xl font-black tracking-tight text-white">Soy comercio</h2>
+      <p className="mt-2 text-sm leading-relaxed text-stone-300">
+        Publica ofertas del día para mover merma e inventario, valida apartados con QR y fideliza a tus
+        clientes.
+      </p>
+      <ul className="mt-5 space-y-2.5">
+        {merchantPoints.map((point) => (
+          <li key={point} className="flex items-start gap-2 text-sm text-stone-200">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
+            <span>{point}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-auto pt-6">
+        <Link to="/login" className="block">
+          <Button
+            size="lg"
+            variant="secondary"
+            className="w-full gap-2 bg-white text-stone-900 hover:bg-stone-100 dark:bg-white dark:text-stone-900 dark:hover:bg-stone-100"
+          >
+            Iniciar sesión comercio <ArrowRight className="h-4 w-4" />
+          </Button>
+        </Link>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
+          <Link to="/registro" className="font-semibold text-brand-300 hover:text-brand-200">
+            Registrar mi negocio
+          </Link>
+          <span className="text-stone-600">·</span>
+          <Link to="/comercios" className="font-medium text-stone-300 hover:text-white">
+            Conocer baaUx
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
 
-const categoryIcons: Record<string, typeof Apple> = {
-  Frutas: Apple,
-  Verduras: Carrot,
-  Panadería: Cookie,
-  Lácteos: Milk,
-  Abarrotes: ShoppingBasket,
-  Básicos: Package,
-  Bebidas: CupSoda,
-  Otros: Store,
-};
+function DigitalPass() {
+  return (
+    <div className="relative overflow-hidden rounded-3xl border border-stone-200 bg-white p-5 shadow-lift dark:border-stone-700 dark:bg-stone-900 sm:p-6">
+      <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-brand-500/10 blur-2xl" />
+      <div className="relative flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white">
+            <Sparkles className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">Pase baaUx</p>
+            <p className="text-sm font-bold text-stone-900 dark:text-white">Apartado digital</p>
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+          <CheckCircle2 className="h-3.5 w-3.5" /> Confirmado
+        </span>
+      </div>
+
+      <div className="mt-5 flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">Código de apartado</p>
+          <p className="font-display text-2xl font-black tracking-[0.12em] text-stone-900 dark:text-white">
+            BAA-842910
+          </p>
+          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+            <div>
+              <dt className="font-medium text-stone-400">Vigencia</dt>
+              <dd className="mt-0.5 font-semibold text-stone-800 dark:text-stone-200">1 hora</dd>
+            </div>
+            <div>
+              <dt className="font-medium text-stone-400">Pago</dt>
+              <dd className="mt-0.5 font-semibold text-stone-800 dark:text-stone-200">En tienda</dd>
+            </div>
+            <div>
+              <dt className="font-medium text-stone-400">Estado</dt>
+              <dd className="mt-0.5 font-semibold text-emerald-700 dark:text-emerald-400">Confirmado</dd>
+            </div>
+            <div>
+              <dt className="font-medium text-stone-400">Retiro</dt>
+              <dd className="mt-0.5 font-semibold text-stone-800 dark:text-stone-200">Hoy</dd>
+            </div>
+          </dl>
+        </div>
+        <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl border border-stone-200 bg-stone-50 text-stone-800 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100">
+          <QrCode className="h-16 w-16" strokeWidth={1.5} />
+        </div>
+      </div>
+
+      <div className="mt-5 flex items-center gap-1.5 border-t border-stone-200 pt-3 text-[11px] text-stone-500 dark:border-stone-800 dark:text-stone-400">
+        <MapPin className="h-3.5 w-3.5" /> Comercio local · Centro, Mérida
+      </div>
+    </div>
+  );
+}
 
 export function LandingPage() {
-  useDocumentTitle("Ofertas flash de comercios locales · baaUx");
-  const live = useApi(() => publicService.offers({ page_size: 3 }), []);
-  const reduceMotion = useReducedMotion();
+  useDocumentTitle("Ofertas flash del día en Mérida · baaUx");
 
   return (
     <>
-      <div className="md:hidden">
-        <MobileHome />
-      </div>
-      <div className="hidden overflow-hidden md:block" id="inicio">
-      {/* Hero */}
-      <section className="relative">
-        <AnimatedSpheres />
+      <MobileHome />
 
-        <div className="mx-auto grid max-w-7xl gap-12 px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-8 lg:px-8 lg:pb-28">
-          <motion.div initial={reduceMotion ? false : "hidden"} animate="visible" variants={stagger}>
-            <motion.div variants={fadeUp} className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-white/80 px-3 py-1.5 text-xs font-semibold text-brand-800 shadow-sm backdrop-blur dark:border-brand-800 dark:bg-stone-900/80 dark:text-brand-300">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-500 opacity-60" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-600" />
+      <div className="hidden md:block">
+        <section id="inicio" className="relative overflow-hidden">
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-brand-50/80 via-white to-white dark:from-brand-500/5 dark:via-stone-950 dark:to-stone-950" />
+          <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-14 sm:px-6 lg:px-8 lg:pb-20 lg:pt-20">
+            <div className="mx-auto max-w-3xl text-center">
+              <span className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-white/80 px-3 py-1.5 text-xs font-semibold text-brand-800 shadow-sm backdrop-blur dark:border-brand-500/30 dark:bg-stone-900/80 dark:text-brand-300">
+                <span className="h-2 w-2 rounded-full bg-brand-600" />
+                Ofertas flash del mismo día · Mérida
               </span>
-              Ofertas cerca de tu colonia
-            </motion.div>
-
-            <motion.h1 variants={fadeUp} className="mt-5 font-display text-[38px] font-black uppercase leading-[1.05] tracking-[-0.03em] text-stone-900 dark:text-white sm:text-[52px] lg:text-[58px]">
-              Ofertas flash
-              <br />
-              <span className="text-brand-600 dark:text-brand-400">cerca de ti.</span>
-            </motion.h1>
-
-            <motion.p variants={fadeUp} className="mt-5 max-w-xl text-[15px] leading-relaxed text-stone-600 dark:text-stone-400 sm:text-lg">
-              Descubre productos de comercios locales a precios especiales: fruta de temporada, pan del
-              día, abarrotes y más. Aparta en un clic y recoge en tienda sin pagar en línea.
-            </motion.p>
-
-            <motion.div variants={fadeUp} className="mt-7 flex flex-col gap-2.5 sm:flex-row">
-              <Link to="/ofertas">
-                <Button size="lg" className="w-full gap-2 sm:w-auto">
-                  Explorar ofertas <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link to="/cliente/registro">
-                <Button size="lg" variant="outline" className="w-full gap-2 sm:w-auto">
-                  Crear cuenta gratis
-                </Button>
-              </Link>
-            </motion.div>
-
-            <motion.div variants={fadeUp} className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-stone-500 dark:text-stone-400">
-              <span className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-brand-600" /> Cuenta gratis para comprar</span>
-              <span className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-brand-600" /> Pago en tienda</span>
-              <span className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-brand-600" /> Apoya lo local</span>
-            </motion.div>
-          </motion.div>
-
-          {/* Hero mockup */}
-          <motion.div
-            initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto hidden w-full max-w-[440px] py-9 pb-16 lg:block"
-          >
-            <PulseMockup>
-            <div data-pulse className="absolute -top-1 right-2 z-20 hidden rotate-6 rounded-2xl border border-white/60 bg-white/80 p-3 shadow-soft backdrop-blur dark:border-stone-700 dark:bg-stone-900/80 sm:block">
-              <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-                  <CheckCircle2 className="h-4 w-4" />
+              <h1 className="mt-5 font-display text-4xl font-black leading-[1.05] tracking-[-0.03em] text-stone-900 dark:text-white sm:text-5xl lg:text-[56px]">
+                Rescata lo bueno del día,
+                <br />
+                <span className="text-brand-600 dark:text-brand-400">sin pagar en línea.</span>
+              </h1>
+              <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-stone-600 dark:text-stone-400 sm:text-lg">
+                baaUx conecta clientes y comercios locales: aparta por 1 hora, recoge en tienda y suma
+                puntos por comercio.
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-medium text-stone-500 dark:text-stone-400">
+                <span className="flex items-center gap-1.5">
+                  <Clock3 className="h-4 w-4 text-brand-600 dark:text-brand-400" /> Apartado por 1 hora
                 </span>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wide text-stone-400">Reserva</p>
-                  <p className="text-xs font-bold text-stone-800 dark:text-stone-100">Confirmada</p>
-                </div>
+                <span className="flex items-center gap-1.5">
+                  <Wallet className="h-4 w-4 text-brand-600 dark:text-brand-400" /> Pago en tienda
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Gift className="h-4 w-4 text-brand-600 dark:text-brand-400" /> Puntos por comercio
+                </span>
               </div>
             </div>
 
-            <div data-pulse className="absolute bottom-1 left-0 z-20 hidden -rotate-3 rounded-2xl border border-white/60 bg-white/90 p-3 shadow-soft backdrop-blur dark:border-stone-700 dark:bg-stone-900/90 sm:block">
-              <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
-                  <QrCode className="h-4 w-4" />
-                </span>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wide text-stone-400">Código</p>
-                  <p className="text-xs font-bold text-stone-800 dark:text-stone-100">BAA-XXXXXX</p>
-                </div>
-              </div>
+            <div className="mt-10 grid gap-5 md:grid-cols-2">
+              <RoleCardCustomer />
+              <RoleCardMerchant />
             </div>
-
-            <div data-pulse className="relative rounded-[28px] border border-stone-200/80 bg-white p-3 shadow-lift dark:border-stone-700 dark:bg-stone-900">
-              <div className="overflow-hidden rounded-[20px] bg-gradient-to-br from-amber-50 to-orange-100 dark:from-stone-800 dark:to-stone-800">
-                <div className="relative">
-                  <img src="/demo/mango.svg" alt="Mangos de temporada" className="aspect-[4/3] w-full object-cover" />
-                  <span className="absolute left-3 top-3 rounded-full bg-brand-600 px-2.5 py-1 text-[11px] font-bold text-white shadow">-36%</span>
-                  <span className="absolute right-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-stone-700 shadow backdrop-blur dark:bg-stone-900/90 dark:text-stone-200">Frutas</span>
-                </div>
-                <div className="p-4">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-stone-500 dark:text-stone-400">
-                    <Store className="h-3.5 w-3.5" /> Frutería La Huerta <span>·</span> <MapPin className="h-3 w-3" /> Centro
-                  </div>
-                  <h3 className="mt-1 font-display text-lg font-black leading-tight">Mango Ataulfo de temporada · 2 kg</h3>
-                  <div className="mt-3 flex items-end justify-between">
-                    <div>
-                      <div className="flex items-baseline gap-2">
-                        <span className="font-display text-2xl font-black">$45</span>
-                        <span className="text-sm text-stone-400 line-through">$70</span>
-                      </div>
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400">15 unidades disponibles</p>
-                    </div>
-                    <div className="rounded-xl border border-stone-200 bg-white p-1.5 dark:border-stone-700 dark:bg-stone-950">
-                      <QRCodeSVG value={`${window.location.origin}/ofertas/mango-ataulfo`} size={52} level="M" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            </PulseMockup>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Categories */}
-      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="font-display text-xl font-bold tracking-tight sm:text-2xl">Categorías</h2>
-          <Link to="/ofertas" className="text-sm font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-400">Ver todo</Link>
-        </div>
-        <div className="mt-4 flex gap-4 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6">
-          {CATEGORIES.map((cat) => {
-            const Icon = categoryIcons[cat] ?? Package;
-            return (
-              <Link key={cat} to={`/ofertas?category=${encodeURIComponent(cat)}`} className="flex w-[72px] shrink-0 flex-col items-center gap-2 text-center sm:w-20">
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-brand-100 transition hover:bg-brand-100 dark:bg-brand-500/10 dark:text-brand-400 dark:ring-brand-500/20 sm:h-16 sm:w-16">
-                  <Icon className="h-6 w-6" />
-                </span>
-                <span className="text-[11px] font-medium leading-tight text-stone-600 dark:text-stone-300 sm:text-xs">{cat}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Live offers */}
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-        <motion.div initial={reduceMotion ? false : "hidden"} whileInView="visible" viewport={{ once: true, amount: 0.2 }} variants={stagger}>
-          <motion.div variants={fadeUp} className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <Badge variant="success" dot>Ofertas activas ahora</Badge>
-              <h2 className="mt-4 font-display text-3xl font-black uppercase tracking-tight">Lo que se está vendiendo <br /> cerca de ti.</h2>
-            </div>
-            <Link to="/ofertas">
-              <Button variant="outline" className="gap-2">Explorar todas <ArrowRight className="h-4 w-4" /></Button>
-            </Link>
-          </motion.div>
-          <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
-            {live.loading
-              ? Array.from({ length: 3 }).map((_, index) => (
-                  <div key={index} className="surface overflow-hidden">
-                    <Skeleton className="aspect-[4/3] rounded-none" />
-                    <div className="space-y-2 p-4"><Skeleton className="h-3 w-1/2" /><Skeleton className="h-4 w-4/5" /><Skeleton className="h-6 w-1/3" /></div>
-                  </div>
-                ))
-              : live.data?.items.map((offer) => <OfferCard key={offer.public_id} offer={offer} />)}
           </div>
-        </motion.div>
-      </section>
+        </section>
 
-      {/* How it works */}
-      <section id="como-funciona" className="border-y border-stone-200/70 bg-white py-20 dark:border-stone-800 dark:bg-stone-900/40">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <motion.div initial={reduceMotion ? false : "hidden"} whileInView="visible" viewport={{ once: true, amount: 0.2 }} variants={stagger}>
-            <motion.div variants={fadeUp} className="max-w-2xl">
-              <Badge variant="brand">Cómo funciona</Badge>
-              <h2 className="mt-4 font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">Apartar una oferta es muy sencillo.</h2>
-              <p className="mt-3 text-[15px] leading-relaxed text-stone-600 dark:text-stone-400">Sin instalar aplicaciones ni crear cuenta. Tú eliges, apartas y recoges.</p>
-            </motion.div>
-            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {steps.map((step, index) => (
-                <motion.div key={step.title} variants={fadeUp} className="rounded-2xl border border-stone-200 bg-stone-50/60 p-5 dark:border-stone-800 dark:bg-stone-950/40">
-                  <div className="flex items-center justify-between">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm dark:bg-stone-900 dark:text-brand-400">
+        <section
+          id="como-funciona"
+          className="border-y border-stone-200/70 bg-white py-16 dark:border-stone-800 dark:bg-stone-900/40 lg:py-20"
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-700 dark:bg-brand-500/10 dark:text-brand-400">
+                <ShieldCheck className="h-3.5 w-3.5" /> Cómo funciona
+              </span>
+              <h2 className="mt-4 font-display text-3xl font-black tracking-tight text-stone-900 dark:text-white sm:text-4xl">
+                Tres pasos. Cero pagos en línea.
+              </h2>
+              <p className="mt-3 text-[15px] leading-relaxed text-stone-600 dark:text-stone-400">
+                Aparta en segundos, muestra tu pase digital en la tienda y paga al recoger.
+              </p>
+            </div>
+
+            <div className="mt-10 grid gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+              <ol className="grid gap-4">
+                {steps.map((step) => (
+                  <li
+                    key={step.title}
+                    className="flex items-start gap-4 rounded-2xl border border-stone-200 bg-stone-50/60 p-4 dark:border-stone-800 dark:bg-stone-950/40"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm dark:bg-stone-900 dark:text-brand-400">
                       <step.icon className="h-5 w-5" />
                     </span>
-                    <span className="font-display text-2xl font-black text-stone-200 dark:text-stone-800">0{index + 1}</span>
-                  </div>
-                  <h3 className="mt-4 font-display text-base font-semibold">{step.title}</h3>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-stone-500 dark:text-stone-400">{step.description}</p>
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Benefits */}
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-        <motion.div initial={reduceMotion ? false : "hidden"} whileInView="visible" viewport={{ once: true, amount: 0.2 }} variants={stagger}>
-          <motion.div variants={fadeUp} className="max-w-2xl">
-            <Badge variant="brand">Beneficios</Badge>
-            <h2 className="mt-4 font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">¿Por qué usar baaUx?</h2>
-          </motion.div>
-          <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-            {benefits.map((item) => (
-              <motion.div key={item.title} variants={fadeUp} className="surface p-6">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
-                  <item.icon className="h-5 w-5" />
-                </span>
-                <h3 className="mt-4 font-display text-base font-semibold">{item.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-stone-500 dark:text-stone-400">{item.description}</p>
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
-      </section>
-
-      {/* FAQ */}
-      <section className="border-t border-stone-200/70 bg-white py-20 dark:border-stone-800 dark:bg-stone-900/40">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
-          <motion.div initial={reduceMotion ? false : "hidden"} whileInView="visible" viewport={{ once: true, amount: 0.2 }} variants={fadeUp}>
-            <Badge variant="brand">Preguntas frecuentes</Badge>
-            <h2 className="mt-4 font-display text-3xl font-black uppercase tracking-tight">Lo que suelen preguntar los clientes.</h2>
-            <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">¿Tienes otra duda? Escríbenos a hola@baaux.app.</p>
-          </motion.div>
-          <div className="divide-y divide-stone-200 dark:divide-stone-800">
-            {faqs.map((faq) => (
-              <details key={faq.question} className="group py-4">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left">
-                  <span className="font-display text-[15px] font-semibold text-stone-800 dark:text-stone-100">{faq.question}</span>
-                  <Sparkles className="h-4 w-4 shrink-0 text-stone-400 transition group-open:rotate-45" />
-                </summary>
-                <p className="mt-2 pr-8 text-sm leading-relaxed text-stone-500 dark:text-stone-400">{faq.answer}</p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Owner CTA */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <motion.div initial={reduceMotion ? false : "hidden"} whileInView="visible" viewport={{ once: true, amount: 0.2 }} variants={fadeUp} className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-stone-900 to-stone-800 p-8 text-white sm:p-12 dark:from-stone-900 dark:to-stone-950">
-          <div className="pointer-events-none absolute inset-0 opacity-30">
-            <div className="absolute -left-10 top-0 h-64 w-64 rounded-full bg-brand-500 blur-3xl" />
-            <div className="absolute -right-10 bottom-0 h-64 w-64 rounded-full bg-lime-500 blur-3xl" />
-          </div>
-          <div className="relative mx-auto max-w-2xl text-center">
-            <span className="inline-flex rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-brand-100">¿Tienes un comercio?</span>
-            <h2 className="mt-4 font-display text-2xl font-black uppercase text-white sm:text-3xl">Lleva tu negocio a más personas.</h2>
-            <p className="mt-3 text-sm leading-relaxed text-stone-300 sm:text-base">Publica tus ofertas, conecta con nuevos clientes y comienza a usar baaUx hoy mismo.</p>
-            <div className="mt-7">
-              <Link to="/comercios"><Button size="lg" className="w-full gap-2 bg-white text-brand-800 hover:bg-brand-50 sm:w-auto">Conoce baaUx para comercios <ArrowRight className="h-4 w-4" /></Button></Link>
+                    <div>
+                      <h3 className="font-display text-base font-semibold text-stone-900 dark:text-white">
+                        {step.title}
+                      </h3>
+                      <p className="mt-1 text-sm leading-relaxed text-stone-500 dark:text-stone-400">
+                        {step.description}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <DigitalPass />
             </div>
           </div>
-        </motion.div>
-      </section>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
+          <div className="rounded-3xl bg-stone-900 px-6 py-10 text-center text-white sm:px-10">
+            <h2 className="font-display text-2xl font-black tracking-tight sm:text-3xl">
+              ¿Listo para rescatar lo bueno del día?
+            </h2>
+            <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-stone-300">
+              Explora ofertas cerca de ti o publica las de tu comercio en minutos.
+            </p>
+            <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link to="/ofertas">
+                <Button size="lg" className="w-full gap-2 sm:w-auto">
+                  Ver ofertas de hoy <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+              <Link to="/registro">
+                <Button
+                  size="lg"
+                  className="w-full gap-2 bg-white text-stone-900 hover:bg-stone-100 sm:w-auto"
+                >
+                  Registrar mi negocio
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </section>
       </div>
     </>
   );

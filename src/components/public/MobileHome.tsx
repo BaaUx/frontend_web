@@ -1,204 +1,252 @@
-import { OfferCard } from "@/components/public/OfferCard";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { useApi } from "@/hooks/useApi";
-import { CATEGORIES } from "@/lib/constants";
-import { publicService } from "@/services/public.service";
+import { Button } from "@/components/ui/Button";
 import {
-  Apple, ArrowRight, Carrot, ChevronRight, Clock3, Cookie, CupSoda, Milk, Package, ShoppingBasket, Sparkles, Store,
+  ArrowRight,
+  CheckCircle2,
+  Clock3,
+  Gift,
+  MapPin,
+  QrCode,
+  ShieldCheck,
+  ShoppingBasket,
+  Sparkles,
+  Store,
+  Wallet,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
-const categoryIcons: Record<string, typeof Apple> = {
-  Frutas: Apple,
-  Verduras: Carrot,
-  Panadería: Cookie,
-  Lácteos: Milk,
-  Abarrotes: ShoppingBasket,
-  Básicos: Package,
-  Bebidas: CupSoda,
-  Otros: Store,
-};
+const customerPoints = [
+  "Ofertas flash de hoy en Mérida.",
+  "Aparta 1 hora sin pagar en línea.",
+  "Suma puntos por comercio.",
+];
 
-const banners = [
+const merchantPoints = [
+  "Publica ofertas del día.",
+  "Valida apartados con QR.",
+  "Fideliza a tus clientes.",
+];
+
+const steps = [
   {
-    image: "/banners/banner-fresh.jpg",
-    eyebrow: "Ofertas cerca de ti",
-    title: "Ahorra en productos\nfrescos y locales",
-    text: "Aparta en la app, recoge en tienda y paga al recoger.",
-    cta: "Explorar ofertas",
-    to: "/ofertas",
+    icon: Clock3,
+    title: "1. Aparta en segundos",
+    description: "Elige tus productos y reserva. Tu apartado queda vigente 1 hora.",
   },
   {
-    image: "/banners/banner-bakery.jpg",
-    eyebrow: "Pan y antojitos del día",
-    title: "Encuentra lo recién\nhecho en tu colonia",
-    text: "Descubre ofertas de panaderías y comercios cercanos.",
-    cta: "Ver panadería",
-    to: "/ofertas?category=Panader%C3%ADa",
+    icon: QrCode,
+    title: "2. Muestra tu código",
+    description: "Presenta tu código o QR en la tienda para validar el apartado.",
   },
   {
-    image: "/banners/banner-local.jpg",
-    eyebrow: "Apoya lo local",
-    title: "Comercios de tu zona\ncon ofertas reales",
-    text: "Reserva fácil y recoge cuando mejor te quede.",
-    cta: "Ver comercios",
-    to: "/ofertas",
+    icon: Wallet,
+    title: "3. Paga al recoger",
+    description: "Paga en tienda y suma puntos del comercio.",
   },
 ];
 
 export function MobileHome() {
-  const offers = useApi(() => publicService.offers({ page_size: 6 }), []);
-  const [slide, setSlide] = useState(0);
-  const timer = useRef<number | null>(null);
-  const touchStart = useRef<number | null>(null);
-
-  useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
-    timer.current = window.setInterval(() => setSlide((s) => (s + 1) % banners.length), 4500);
-    return () => { if (timer.current) window.clearInterval(timer.current); };
-  }, []);
-
-  const goTo = (i: number) => {
-    setSlide(i);
-    if (timer.current) { window.clearInterval(timer.current); timer.current = window.setInterval(() => setSlide((s) => (s + 1) % banners.length), 4500); }
-  };
-
-  const onTouchStart = (e: React.TouchEvent) => { touchStart.current = e.touches[0].clientX; };
-  const onTouchEnd = (e: React.TouchEvent) => {
-    if (touchStart.current == null) return;
-    const dx = e.changedTouches[0].clientX - touchStart.current;
-    if (Math.abs(dx) > 40) goTo((slide + (dx < 0 ? 1 : -1) + banners.length) % banners.length);
-    touchStart.current = null;
-  };
-
   return (
-    <div className="bg-stone-50 pb-4 dark:bg-stone-950">
-      {/* Banner carousel */}
-      <section className="px-4 pt-4">
-        <div className="overflow-hidden rounded-[28px] shadow-sm" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          <div className="flex transition-transform duration-500 ease-out" style={{ transform: `translateX(-${slide * 100}%)` }}>
-            {banners.map((b, i) => (
-              <div key={i} className="relative min-w-full">
-                <img src={b.image} alt={b.title.replace("\n", " ")} className="h-[220px] w-full object-cover" loading={i === 0 ? "eager" : "lazy"} />
-                <div className="absolute inset-0 bg-gradient-to-r from-stone-950/75 via-stone-950/45 to-stone-950/10" />
-                <div className="absolute inset-0 flex flex-col justify-end p-5">
-                  <p className="inline-flex w-fit rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white backdrop-blur-sm">
-                    {b.eyebrow}
-                  </p>
-                  <h1 className="mt-2 whitespace-pre-line font-display text-2xl font-extrabold leading-tight text-white">
-                    {b.title}
-                  </h1>
-                  <p className="mt-1.5 max-w-[260px] text-sm leading-relaxed text-white/85">{b.text}</p>
-                  <Link
-                    to={b.to}
-                    className="mt-3 inline-flex h-11 w-fit items-center gap-2 rounded-full bg-brand-600 px-5 text-sm font-semibold text-white transition active:scale-[0.98]"
-                  >
-                    {b.cta} <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
+    <div className="md:hidden">
+      <section id="inicio" className="relative overflow-hidden bg-gradient-to-b from-brand-50/80 to-white pb-8 dark:from-brand-500/5 dark:to-stone-950">
+        <div className="px-4 pt-8">
+          <div className="text-center">
+            <span className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-white/80 px-3 py-1.5 text-[11px] font-semibold text-brand-800 shadow-sm backdrop-blur dark:border-brand-500/30 dark:bg-stone-900/80 dark:text-brand-300">
+              <span className="h-2 w-2 rounded-full bg-brand-600" />
+              Ofertas flash del mismo día · Mérida
+            </span>
+            <h1 className="mt-4 font-display text-3xl font-black leading-[1.08] tracking-[-0.03em] text-stone-900 dark:text-white">
+              Rescata lo bueno del día,
+              <br />
+              <span className="text-brand-600 dark:text-brand-400">sin pagar en línea.</span>
+            </h1>
+            <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-stone-600 dark:text-stone-400">
+              Aparta por 1 hora, recoge en tienda y suma puntos por comercio.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-stone-500 dark:text-stone-400">
+              <span className="flex items-center gap-1">
+                <Clock3 className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" /> Apartado 1 h
+              </span>
+              <span className="flex items-center gap-1">
+                <Wallet className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" /> Pago en tienda
+              </span>
+              <span className="flex items-center gap-1">
+                <Gift className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" /> Puntos
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-6 space-y-4">
+            <article className="rounded-3xl border border-brand-200 bg-white p-5 shadow-soft ring-1 ring-brand-100 dark:border-brand-500/30 dark:bg-stone-900 dark:ring-brand-500/10">
+              <span className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-brand-700 dark:bg-brand-500/10 dark:text-brand-400">
+                <ShoppingBasket className="h-3.5 w-3.5" /> Para clientes
+              </span>
+              <h2 className="mt-3 font-display text-xl font-black tracking-tight text-stone-900 dark:text-white">
+                Soy cliente
+              </h2>
+              <ul className="mt-3 space-y-2">
+                {customerPoints.map((point) => (
+                  <li key={point} className="flex items-start gap-2 text-sm text-stone-700 dark:text-stone-300">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link to="/ofertas" className="mt-4 block">
+                <Button size="md" className="w-full gap-2">
+                  Explorar ofertas de hoy <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
+                <Link to="/cliente/login" className="font-semibold text-brand-700 dark:text-brand-400">
+                  Iniciar sesión
+                </Link>
+                <span className="text-stone-300 dark:text-stone-700">·</span>
+                <Link to="/cliente/registro" className="font-semibold text-brand-700 dark:text-brand-400">
+                  Crear cuenta
+                </Link>
               </div>
-            ))}
+            </article>
+
+            <article className="rounded-3xl bg-stone-900 p-5 text-white shadow-soft dark:bg-stone-900">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-brand-200">
+                <Store className="h-3.5 w-3.5" /> Para comercios
+              </span>
+              <h2 className="mt-3 font-display text-xl font-black tracking-tight text-white">Soy comercio</h2>
+              <ul className="mt-3 space-y-2">
+                {merchantPoints.map((point) => (
+                  <li key={point} className="flex items-start gap-2 text-sm text-stone-200">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link to="/login" className="mt-4 block">
+                <Button
+                  size="md"
+                  variant="secondary"
+                  className="w-full gap-2 bg-white text-stone-900 hover:bg-stone-100 dark:bg-white dark:text-stone-900 dark:hover:bg-stone-100"
+                >
+                  Iniciar sesión comercio <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
+                <Link to="/registro" className="font-semibold text-brand-300">
+                  Registrar mi negocio
+                </Link>
+                <span className="text-stone-600">·</span>
+                <Link to="/comercios" className="font-medium text-stone-300">
+                  Conocer baaUx
+                </Link>
+              </div>
+            </article>
           </div>
         </div>
-        <div className="mt-3 flex justify-center gap-2">
-          {banners.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={`Ir al banner ${i + 1}`}
-              onClick={() => goTo(i)}
-              className={`h-2.5 rounded-full transition-all ${slide === i ? "w-7 bg-brand-600" : "w-2.5 bg-stone-300 dark:bg-stone-700"}`}
-            />
-          ))}
-        </div>
       </section>
 
-      {/* Categories */}
-      <section className="mt-6 px-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold tracking-tight text-stone-900 dark:text-white">Categorías</h2>
-          <Link to="/ofertas" className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-700 dark:text-brand-400">
-            Ver todo <ChevronRight className="h-4 w-4" />
-          </Link>
-        </div>
-        <div className="mt-3 flex gap-3 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {CATEGORIES.map((cat) => {
-            const Icon = categoryIcons[cat] ?? Package;
-            return (
-              <Link
-                key={cat}
-                to={`/ofertas?category=${encodeURIComponent(cat)}`}
-                className="flex w-[76px] shrink-0 flex-col items-center gap-2 rounded-2xl py-1"
+      <section id="como-funciona" className="border-y border-stone-200/70 bg-white py-8 dark:border-stone-800 dark:bg-stone-900/40">
+        <div className="px-4">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-brand-700 dark:bg-brand-500/10 dark:text-brand-400">
+            <ShieldCheck className="h-3.5 w-3.5" /> Cómo funciona
+          </span>
+          <h2 className="mt-3 font-display text-2xl font-black tracking-tight text-stone-900 dark:text-white">
+            Tres pasos. Cero pagos en línea.
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
+            Aparta en segundos, muestra tu pase en la tienda y paga al recoger.
+          </p>
+
+          <ol className="mt-4 space-y-3">
+            {steps.map((step) => (
+              <li
+                key={step.title}
+                className="flex items-start gap-3 rounded-2xl border border-stone-200 bg-stone-50/60 p-3.5 dark:border-stone-800 dark:bg-stone-950/40"
               >
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-400 dark:ring-brand-500/20">
-                  <Icon className="h-6 w-6" />
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm dark:bg-stone-900 dark:text-brand-400">
+                  <step.icon className="h-5 w-5" />
                 </span>
-                <span className="text-[11px] font-medium leading-tight text-stone-600 dark:text-stone-300">{cat}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Highlights */}
-      <section className="mt-6 px-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold tracking-tight text-stone-900 dark:text-white">Destacados</h2>
-          <Link to="/ofertas" className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-700 dark:text-brand-400">
-            Ver todo <ChevronRight className="h-4 w-4" />
-          </Link>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <Link to="/ofertas" className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-200/70 transition active:scale-[0.99] dark:bg-stone-900 dark:ring-stone-800">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400">
-              <Clock3 className="h-5 w-5" />
-            </span>
-            <p className="mt-3 font-display text-sm font-bold text-stone-900 dark:text-white">Por vencer</p>
-            <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">Aprovecha hoy</p>
-          </Link>
-          <Link to="/ofertas" className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-200/70 transition active:scale-[0.99] dark:bg-stone-900 dark:ring-stone-800">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-400">
-              <Sparkles className="h-5 w-5" />
-            </span>
-            <p className="mt-3 font-display text-sm font-bold text-stone-900 dark:text-white">Nuevas ofertas</p>
-            <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">Recién publicadas</p>
-          </Link>
-        </div>
-      </section>
-
-      {/* Catalog */}
-      <section className="mt-6 px-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold tracking-tight text-stone-900 dark:text-white">Ofertas para ti</h2>
-          <Link to="/ofertas" className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-700 dark:text-brand-400">
-            Ver todo <ChevronRight className="h-4 w-4" />
-          </Link>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {offers.loading
-            ? Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="overflow-hidden rounded-3xl bg-white ring-1 ring-stone-200/70 dark:bg-stone-900 dark:ring-stone-800">
-                  <Skeleton className="aspect-[4/3] rounded-none" />
-                  <div className="space-y-2 p-3">
-                    <Skeleton className="h-3 w-2/3" />
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-5 w-1/2" />
-                  </div>
+                <div>
+                  <h3 className="font-display text-sm font-semibold text-stone-900 dark:text-white">{step.title}</h3>
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-stone-500 dark:text-stone-400">
+                    {step.description}
+                  </p>
                 </div>
-              ))
-            : offers.data?.items.map((offer) => <OfferCard key={offer.public_id} offer={offer} />)}
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-5 rounded-3xl border border-stone-200 bg-white p-4 shadow-lift dark:border-stone-700 dark:bg-stone-900">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-[9px] font-semibold uppercase tracking-wider text-stone-400">Pase baaUx</p>
+                  <p className="text-xs font-bold text-stone-900 dark:text-white">Apartado digital</p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                <CheckCircle2 className="h-3 w-3" /> Confirmado
+              </span>
+            </div>
+
+            <div className="mt-4 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[9px] font-semibold uppercase tracking-wider text-stone-400">Código de apartado</p>
+                <p className="font-display text-xl font-black tracking-[0.1em] text-stone-900 dark:text-white">
+                  BAA-842910
+                </p>
+                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[11px]">
+                  <div>
+                    <dt className="font-medium text-stone-400">Vigencia</dt>
+                    <dd className="mt-0.5 font-semibold text-stone-800 dark:text-stone-200">1 hora</dd>
+                  </div>
+                  <div>
+                    <dt className="font-medium text-stone-400">Pago</dt>
+                    <dd className="mt-0.5 font-semibold text-stone-800 dark:text-stone-200">En tienda</dd>
+                  </div>
+                  <div>
+                    <dt className="font-medium text-stone-400">Estado</dt>
+                    <dd className="mt-0.5 font-semibold text-emerald-700 dark:text-emerald-400">Confirmado</dd>
+                  </div>
+                  <div>
+                    <dt className="font-medium text-stone-400">Retiro</dt>
+                    <dd className="mt-0.5 font-semibold text-stone-800 dark:text-stone-200">Hoy</dd>
+                  </div>
+                </dl>
+              </div>
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-stone-200 bg-stone-50 text-stone-800 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100">
+                <QrCode className="h-14 w-14" strokeWidth={1.5} />
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center gap-1.5 border-t border-stone-200 pt-2.5 text-[10px] text-stone-500 dark:border-stone-800 dark:text-stone-400">
+              <MapPin className="h-3 w-3" /> Comercio local · Centro, Mérida
+            </div>
+          </div>
         </div>
-        {!offers.loading && offers.data && offers.data.items.length > 0 && (
-          <Link
-            to="/ofertas"
-            className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full border border-stone-200 bg-white text-sm font-semibold text-stone-700 transition active:scale-[0.99] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
-          >
-            Ver todas las ofertas <ArrowRight className="h-4 w-4" />
-          </Link>
-        )}
       </section>
+
+      <div className="px-4 py-8">
+        <div className="rounded-3xl bg-stone-900 px-5 py-8 text-center text-white">
+          <h2 className="font-display text-xl font-black tracking-tight">¿Listo para rescatar lo bueno del día?</h2>
+          <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-stone-300">
+            Explora ofertas cerca de ti o publica las de tu comercio.
+          </p>
+          <div className="mt-4 space-y-2">
+            <Link to="/ofertas" className="block">
+              <Button size="md" className="w-full gap-2">
+                Ver ofertas de hoy <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
+            <Link to="/registro" className="block">
+              <Button size="md" className="w-full gap-2 bg-white text-stone-900 hover:bg-stone-100">
+                Registrar mi negocio
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
