@@ -74,13 +74,16 @@ export function OffersPage() {
 
   useEffect(() => {
     if (searchParams.get("nueva") === "1") {
-      setEditing(null);
-      setFormOpen(true);
+      if (!business?.is_demo) {
+        setEditing(null);
+        setFormOpen(true);
+      }
       setSearchParams({}, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, business?.is_demo]);
 
   const openCreate = () => {
+    if (business?.is_demo) return;
     setEditing(null);
     setFormOpen(true);
   };
@@ -121,7 +124,7 @@ export function OffersPage() {
         title="Ofertas"
         description="Publica, comparte y cierra ofertas antes de que el producto pierda valor."
         action={
-          <Button onClick={openCreate} className="gap-1.5">
+          <Button onClick={openCreate} disabled={business?.is_demo} className="gap-1.5">
             <Plus className="h-4 w-4" /> {business?.is_demo ? "Solo lectura" : "Nueva oferta"}
           </Button>
         }
@@ -240,7 +243,7 @@ export function OffersPage() {
                     Ver todas
                   </Button>
                 ) : (
-                  <Button onClick={openCreate} className="gap-1.5">
+                  <Button onClick={openCreate} disabled={business?.is_demo} className="gap-1.5">
                     <Plus className="h-4 w-4" /> Crear oferta
                   </Button>
                 )

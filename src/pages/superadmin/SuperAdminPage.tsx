@@ -13,15 +13,18 @@ import { toast } from "sonner";
 
 export function SuperAdminPage() {
   const { admin, loading, logout } = useSuperAdmin();
-  const summary = useApi(() => superAdminService.summary(), []);
-  const businesses = useApi(() => superAdminService.businesses(), []);
-  const plans = useApi(() => superAdminService.plans(), []);
-  const audit = useApi(() => superAdminService.audit(), []);
-  const commercial = useApi(() => superAdminService.commercial(), []);
-  const payments = useApi(() => superAdminService.payments(), []);
-  const requests = useApi(() => superAdminService.contractRequests(), []);
-  const subscriptions = useApi(() => superAdminService.subscriptions(), []);
-  const demoAccounts = useApi(() => superAdminService.demoAccounts(), []);
+  const ready = !loading && Boolean(admin);
+  const idle = <T,>(loader: () => Promise<T>) =>
+    ready ? loader() : Promise.resolve(null as T | null);
+  const summary = useApi(() => idle(() => superAdminService.summary()), [ready]);
+  const businesses = useApi(() => idle(() => superAdminService.businesses()), [ready]);
+  const plans = useApi(() => idle(() => superAdminService.plans()), [ready]);
+  const audit = useApi(() => idle(() => superAdminService.audit()), [ready]);
+  const commercial = useApi(() => idle(() => superAdminService.commercial()), [ready]);
+  const payments = useApi(() => idle(() => superAdminService.payments()), [ready]);
+  const requests = useApi(() => idle(() => superAdminService.contractRequests()), [ready]);
+  const subscriptions = useApi(() => idle(() => superAdminService.subscriptions()), [ready]);
+  const demoAccounts = useApi(() => idle(() => superAdminService.demoAccounts()), [ready]);
   const [prices, setPrices] = useState({ monthly_price_cents: "", annual_price_cents: "", extra_branch_monthly_cents: "", extra_branch_annual_cents: "", trial_days: "" });
   const [loggingOut, setLoggingOut] = useState(false);
   const handleLogout = () => { if (loggingOut) return; setLoggingOut(true); logout(); };
@@ -37,7 +40,7 @@ export function SuperAdminPage() {
   const [form, setForm] = useState({ name: "", owner_name: "", owner_email: "", owner_password: "" });
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
-  const detail = useApi(() => selected ? superAdminService.detail(selected) : Promise.resolve(null), [selected]);
+  const detail = useApi(() => ready && selected ? superAdminService.detail(selected) : Promise.resolve(null), [selected, ready]);
 
   if (loading) {
     return (

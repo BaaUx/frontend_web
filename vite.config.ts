@@ -17,4 +17,18 @@ export default defineConfig({
       "/demo": "http://127.0.0.1:8001",
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "vendor-react": ["react", "react-dom", "react-router-dom"],
+          "vendor-forms": ["react-hook-form", "@hookform/resolvers", "zod"],
+          "vendor-icons": ["lucide-react"],
+          "vendor-misc": ["date-fns", "qrcode.react", "html-to-image", "sonner", "clsx", "tailwind-merge"],
+          charts: ["recharts"],
+          motion: ["framer-motion"],
+        },
+      },
+    },
+  },
 });

@@ -9,6 +9,14 @@ export interface OfferPayload {
   price_cents: number;
   original_price_cents: number;
   stock: number;
+  branch_id?: number | null;
+  max_per_customer?: number;
+  payment_mode?: "in_store" | "prepaid";
+  points_enabled?: boolean;
+  points_award?: number;
+  redeem_enabled?: boolean;
+  redeem_points_cost?: number;
+  redeem_benefit?: string | null;
   pickup_note?: string | null;
   expires_at: string;
 }

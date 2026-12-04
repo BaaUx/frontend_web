@@ -105,6 +105,11 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
       branch_id: "",
       max_per_customer: "0",
       payment_mode: "in_store",
+      points_enabled: true,
+      points_award: "0",
+      redeem_enabled: false,
+      redeem_points_cost: "0",
+      redeem_benefit: "",
       expires_at: defaultExpiryTime(),
       pickup_note: "",
     },
@@ -124,6 +129,11 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
         branch_id: offer.branch_id ? String(offer.branch_id) : "",
         max_per_customer: String(offer.max_per_customer ?? 0),
         payment_mode: (offer.payment_mode ?? "in_store") as "in_store" | "prepaid",
+        points_enabled: offer.points_enabled ?? true,
+        points_award: String(offer.points_award ?? 0),
+        redeem_enabled: offer.redeem_enabled ?? false,
+        redeem_points_cost: String(offer.redeem_points_cost ?? 0),
+        redeem_benefit: offer.redeem_benefit ?? "",
         expires_at: toTimeValue(offer.expires_at),
         pickup_note: offer.pickup_note ?? "",
       });
@@ -139,6 +149,11 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
         branch_id: "",
       max_per_customer: "0",
         payment_mode: "in_store",
+        points_enabled: true,
+        points_award: "0",
+        redeem_enabled: false,
+        redeem_points_cost: "0",
+        redeem_benefit: "",
         expires_at: defaultExpiryTime(),
         pickup_note: "",
       });
@@ -177,6 +192,11 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
       branch_id: values.branch_id ? Number(values.branch_id) : null,
       max_per_customer: Number(values.max_per_customer || 0),
       payment_mode: values.payment_mode,
+      points_enabled: values.points_enabled,
+      points_award: Number(values.points_award || 0),
+      redeem_enabled: values.redeem_enabled,
+      redeem_points_cost: Number(values.redeem_points_cost || 0),
+      redeem_benefit: values.redeem_benefit?.trim() || null,
       pickup_note: values.pickup_note?.trim() || null,
       expires_at: (() => {
         const [hh, mm] = values.expires_at.split(":").map(Number);
@@ -277,7 +297,7 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
         </div>
 
         <Field label="Título" htmlFor="title" error={errors.title?.message} required>
-          <Input id="title" placeholder="Mango Ataulfo de temporada · 2 kg" {...register("title")}  maxLength={150} />
+          <Input id="title" placeholder="Mango Ataulfo de temporada · 2 kg" {...register("title")}  maxLength={140} />
         </Field>
 
         <div className="grid gap-3 sm:grid-cols-2">

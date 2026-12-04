@@ -175,6 +175,9 @@ export function ValidatePage() {
               ) : results.map((r) => {
                 const canPickup = r.status === "pending" || r.status === "confirmed";
                 const expired = r.status === "expired" || (r.expires_at ? new Date(r.expires_at).getTime() < now : false);
+                const subtotal = r.subtotal_cents ?? r.offer.price_cents * r.quantity;
+                const discount = r.redeem_discount_cents ?? 0;
+                const amountDue = r.amount_due_cents ?? Math.max(subtotal - discount, 0);
                 return (
                   <div key={r.id} className="rounded-xl border border-stone-200 p-4 dark:border-stone-700">
                     <div className="flex flex-col gap-4 sm:flex-row">
@@ -189,7 +192,7 @@ export function ValidatePage() {
                           <ReservationStatusBadge status={expired && r.status !== "picked_up" ? "expired" : r.status} />
                         </div>
                         <dl className="mt-3 grid gap-2 text-xs text-stone-600 dark:text-stone-400 sm:grid-cols-2">
-                          <div><dt className="font-medium text-stone-500">Cantidad</dt><dd>{r.quantity} ud. · {money(r.offer.price_cents * r.quantity)}</dd></div>
+                          <div><dt className="font-medium text-stone-500">Cantidad</dt><dd>{r.quantity} ud. · {money(amountDue)}{discount > 0 ? ` (desc. −${money(discount)})` : ""}</dd></div>
                           <div><dt className="font-medium text-stone-500">Apartado</dt><dd>{new Date(r.created_at).toLocaleString("es-MX")}</dd></div>
                           <div><dt className="font-medium text-stone-500">Límite recogida</dt><dd>{pickupLabel(r.expires_at ?? r.pickup_at)}</dd></div>
                           <div><dt className="font-medium text-stone-500">Tiempo restante</dt><dd className={expired ? "text-rose-600" : "text-amber-600 dark:text-amber-400"}><Clock3 className="mr-1 inline h-3.5 w-3.5" />{remainingLabel(r.expires_at ?? r.pickup_at, now)}</dd></div>

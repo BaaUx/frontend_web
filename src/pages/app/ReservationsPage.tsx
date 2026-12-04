@@ -73,6 +73,11 @@ const iconByAction: Record<Action, typeof Check> = {
   cancelled: X,
 };
 
+function amountDue(r: Reservation): number {
+  const subtotal = r.subtotal_cents ?? r.offer.price_cents * r.quantity;
+  return r.amount_due_cents ?? Math.max(subtotal - (r.redeem_discount_cents ?? 0), 0);
+}
+
 export function ReservationsPage() {
   useDocumentTitle("Reservas");
   const [searchParams, setSearchParams] = useSearchParams();
@@ -218,7 +223,7 @@ export function ReservationsPage() {
                   <div key={r.id} className="flex flex-col gap-3 rounded-xl border border-stone-200 p-3 dark:border-stone-700 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2"><p className="font-medium text-stone-900 dark:text-white">{r.customer_name}</p><ReservationStatusBadge status={r.status} /></div>
-                      <p className="text-sm text-stone-600 dark:text-stone-300">{r.offer.title} · {r.quantity} ud. · {money(r.offer.price_cents * r.quantity)}</p>
+                      <p className="text-sm text-stone-600 dark:text-stone-300">{r.offer.title} · {r.quantity} ud. · {money(amountDue(r))}{(r.redeem_discount_cents ?? 0) > 0 ? ` (desc. −${money(r.redeem_discount_cents ?? 0)})` : ""}</p>
                       <p className="text-xs text-stone-500">Código: <span className="font-mono font-semibold">{r.public_code}</span> · Límite: {pickupLabel(r.expires_at ?? r.pickup_at)}</p>
                       {(r.points_redeemed ?? 0) > 0 && <p className="text-xs text-brand-700 dark:text-brand-400">Canjeó {r.points_redeemed} pts</p>}
                       {(r.status === "confirmed" || r.status === "pending") && <p className="text-xs text-emerald-700 dark:text-emerald-400">Al confirmar recogida se acreditan los puntos configurados.</p>}
@@ -334,7 +339,12 @@ export function ReservationsPage() {
                           </p>
                         </td>
                         <td className="table-td font-semibold text-stone-800 dark:text-stone-100">
-                          {money(reservation.offer.price_cents * reservation.quantity)}
+                          {money(amountDue(reservation))}
+                          {(reservation.redeem_discount_cents ?? 0) > 0 && (
+                            <span className="block text-[11px] font-normal text-brand-700 dark:text-brand-400">
+                              desc. −{money(reservation.redeem_discount_cents ?? 0)}
+                            </span>
+                          )}
                         </td>
                         <td className="table-td">
                           <p className="text-[13px] font-medium">{pickupLabel(reservation.pickup_at)}</p>
@@ -399,7 +409,8 @@ export function ReservationsPage() {
                       </p>
                       <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
                         {reservation.quantity} {reservation.quantity === 1 ? "unidad" : "unidades"} ·{" "}
-                        {money(reservation.offer.price_cents * reservation.quantity)} ·{" "}
+                        {money(amountDue(reservation))}
+                        {(reservation.redeem_discount_cents ?? 0) > 0 ? ` (desc. −${money(reservation.redeem_discount_cents ?? 0)})` : ""} ·{" "}
                         {pickupLabel(reservation.pickup_at)}
                       </p>
                       {reservation.notes && (

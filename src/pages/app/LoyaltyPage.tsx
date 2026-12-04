@@ -4,11 +4,12 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Field } from "@/components/ui/Field";
 import { Input, Select } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { useAuth } from "@/context/AuthContext";
 import { useApi } from "@/hooks/useApi";
 import { errorMessage } from "@/lib/utils";
 import { loyaltyService } from "@/services/loyalty.service";
 import { Award, History } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 function reasonLabel(reason: string) {
@@ -17,14 +18,28 @@ function reasonLabel(reason: string) {
 }
 
 export function LoyaltyPage() {
+  const { business } = useAuth();
   const rewards = useApi(() => loyaltyService.businessRewards(), []);
   const movements = useApi(() => loyaltyService.businessMovements(), []);
   const [reward, setReward] = useState({ name: "", points_cost: "10", stock: "10" });
-  const [config, setConfig] = useState({ loyalty_enabled: true, points_per_currency: 1, points_per_purchase: 0 });
+  const [config, setConfig] = useState({
+    loyalty_enabled: business?.loyalty_enabled ?? true,
+    points_per_currency: business?.points_per_currency ?? 1,
+    points_per_purchase: business?.points_per_purchase ?? 0,
+  });
   const [reasonFilter, setReasonFilter] = useState("all");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 10;
+
+  useEffect(() => {
+    if (!business) return;
+    setConfig({
+      loyalty_enabled: business.loyalty_enabled,
+      points_per_currency: business.points_per_currency,
+      points_per_purchase: business.points_per_purchase,
+    });
+  }, [business]);
 
   const filtered = useMemo(() => {
     let list = movements.data ?? [];

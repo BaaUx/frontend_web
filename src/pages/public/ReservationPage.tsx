@@ -127,7 +127,9 @@ export function ReservationPage() {
 
   const activeIndex = statusSteps.findIndex((step) => step.key === reservation.status);
   const failed = ["rejected", "cancelled", "expired"].includes(reservation.status);
-  const total = reservation.offer.price_cents * reservation.quantity;
+  const subtotal = reservation.subtotal_cents ?? reservation.offer.price_cents * reservation.quantity;
+  const discount = reservation.redeem_discount_cents ?? 0;
+  const total = reservation.amount_due_cents ?? Math.max(subtotal - discount, 0);
   const deadline = reservation.expires_at ?? reservation.pickup_at;
   const deadlineCountdown = useCountdown(deadline);
 
@@ -242,6 +244,11 @@ export function ReservationPage() {
               <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
                 {reservation.quantity} × {money(reservation.offer.price_cents)}
               </p>
+              {discount > 0 && (
+                <p className="mt-0.5 text-xs font-medium text-brand-700 dark:text-brand-400">
+                  Descuento por puntos: −{money(discount)}
+                </p>
+              )}
               <p className="mt-1 text-sm font-bold">{money(total)} a pagar en tienda</p>
             </div>
           </div>

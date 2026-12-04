@@ -31,6 +31,9 @@ export interface Business {
   is_admin: boolean;
   is_demo: boolean;
   demo_expires_at: string | null;
+  loyalty_enabled: boolean;
+  points_per_currency: number;
+  points_per_purchase: number;
   created_at: string;
 }
 
@@ -62,6 +65,11 @@ export interface Offer {
   branch_id: number | null;
   max_per_customer: number;
   payment_mode: "in_store" | "prepaid" | string;
+  points_enabled: boolean;
+  points_award: number;
+  redeem_enabled: boolean;
+  redeem_points_cost: number;
+  redeem_benefit: string | null;
   pickup_note: string | null;
   status: "active" | "paused" | "closed" | string;
   effective_status: OfferStatus;
@@ -133,8 +141,10 @@ export interface Reservation {
   cancelled_at: string | null;
   cancellation_reason: string | null;
   customer_id: number | null;
+  subtotal_cents?: number;
   points_redeemed?: number;
   redeem_discount_cents?: number;
+  amount_due_cents?: number;
   points_awarded?: number;
   offer: ReservationOffer;
 }
@@ -149,8 +159,10 @@ export interface PublicReservation {
   notes: string | null;
   status: ReservationStatus;
   created_at: string;
+  subtotal_cents?: number;
   points_redeemed?: number;
   redeem_discount_cents?: number;
+  amount_due_cents?: number;
   points_awarded?: number;
   offer: ReservationOffer;
   business: PublicBusiness;

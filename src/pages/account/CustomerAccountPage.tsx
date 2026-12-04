@@ -184,7 +184,7 @@ export function CustomerAccountPage() {
                             </div>
                             <ReservationStatusBadge status={reservation.status} />
                           </div>
-                          <p className="mt-1 text-sm"><span className="font-semibold">{reservation.quantity}</span> ud. Â· <span className="font-semibold text-brand-700 dark:text-brand-400">{money(reservation.offer.price_cents * reservation.quantity)}</span></p>
+                          <p className="mt-1 text-sm"><span className="font-semibold">{reservation.quantity}</span> ud. Â· <span className="font-semibold text-brand-700 dark:text-brand-400">{money(reservation.amount_due_cents ?? Math.max((reservation.subtotal_cents ?? reservation.offer.price_cents * reservation.quantity) - (reservation.redeem_discount_cents ?? 0), 0))}</span></p>
                           <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">{pickupLabel(reservation.pickup_at)} Â· <span className="font-mono font-semibold">{reservation.public_code}</span></p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-2">
                             {reservation.offer.business_slug && (

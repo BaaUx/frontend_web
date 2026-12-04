@@ -112,7 +112,9 @@ export function AppShell() {
           <div key={group.group}>
             <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-stone-400">{group.group}</p>
             <div className="space-y-0.5">
-              {group.items.map((item) => (
+              {group.items
+                .filter((item) => item.to !== "/app/admin" || Boolean(business?.is_admin))
+                .map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}

@@ -52,7 +52,10 @@ function kindForPath(path: string, method = "GET"): TokenKind {
   ) {
     return "customer";
   }
-  if (path.startsWith("/superadmin/") || path.startsWith("/admin/")) return "superadmin";
+  if (path.startsWith("/superadmin/")) return "superadmin";
+  if (path.startsWith("/admin/")) {
+    return tokenStore.get("superadmin") ? "superadmin" : "merchant";
+  }
   return "merchant";
 }
 

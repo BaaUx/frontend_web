@@ -31,7 +31,7 @@ const schema = z.object({
 
 export function ReservationForm({ offer }: { offer: OfferPublic }) {
   const { isAuthenticated, customer, refreshReservations } = useCustomerAuth();
-  const [success, setSuccess] = useState<{ code: string; quantity: number; deadline: string; pointsRedeemed: number; pointsAwarded: number } | null>(null);
+  const [success, setSuccess] = useState<{ code: string; quantity: number; deadline: string; pointsRedeemed: number; pointsAwarded: number; subtotal: number; discount: number; amountDue: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [myPoints, setMyPoints] = useState<number>(0);
@@ -82,12 +82,17 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
         notes: values.notes || undefined,
         redeem_points: Boolean(values.redeem_points),
       });
+      const subtotal = reservation.subtotal_cents ?? reservation.offer.price_cents * reservation.quantity;
+      const discount = reservation.redeem_discount_cents ?? 0;
       setSuccess({
         code: reservation.public_code,
         quantity: reservation.quantity,
         deadline: reservation.expires_at ?? reservation.pickup_at,
         pointsRedeemed: reservation.points_redeemed ?? 0,
         pointsAwarded: reservation.points_awarded ?? 0,
+        subtotal,
+        discount,
+        amountDue: reservation.amount_due_cents ?? Math.max(subtotal - discount, 0),
       });
       reset();
       await refreshReservations();
@@ -121,6 +126,9 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
           </div>
           <dl className="mt-4 space-y-2 text-sm">
             <div className="flex justify-between gap-3"><dt className="text-stone-500 dark:text-stone-400">Unidades</dt><dd className="font-medium text-stone-800 dark:text-stone-200">{success.quantity}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-stone-500 dark:text-stone-400">Subtotal</dt><dd className="font-medium text-stone-800 dark:text-stone-200">{money(success.subtotal)}</dd></div>
+            {success.discount > 0 && <div className="flex justify-between gap-3"><dt className="text-stone-500 dark:text-stone-400">Descuento por puntos</dt><dd className="font-medium text-brand-700 dark:text-brand-400">−{money(success.discount)}</dd></div>}
+            <div className="flex justify-between gap-3"><dt className="text-stone-500 dark:text-stone-400">Total a pagar en tienda</dt><dd className="font-bold text-stone-900 dark:text-white">{money(success.amountDue)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-stone-500 dark:text-stone-400">Límite de recogida</dt><dd className="font-medium text-stone-800 dark:text-stone-200">{new Date(success.deadline).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-stone-500 dark:text-stone-400">Tiempo restante</dt><dd className="font-medium text-amber-600 dark:text-amber-400">{deadlineCountdown.expired ? "Vencido" : deadlineCountdown.label}</dd></div>
             {success.pointsRedeemed > 0 && <div className="flex justify-between gap-3"><dt className="text-stone-500 dark:text-stone-400">Puntos canjeados</dt><dd className="font-medium text-brand-700 dark:text-brand-400">-{success.pointsRedeemed} pts</dd></div>}
