@@ -8,14 +8,17 @@ import { StatCard } from "@/components/ui/StatCard";
 import { ReservationStatusBadge } from "@/components/ui/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
 import { useApi, useDocumentTitle } from "@/hooks/useApi";
-import { money, percent, pickupLabel, relativeTime } from "@/lib/utils";
+import { cn, money, percent, pickupLabel, relativeTime } from "@/lib/utils";
 import { dashboardService } from "@/services/dashboard.service";
 import { notificationsService } from "@/services/notifications.service";
 import {
   ArrowRight,
   BellRing,
   CalendarCheck,
+  CheckCircle2,
+  Circle,
   Eye,
+  ListChecks,
   Package,
   Plus,
   TrendingUp,
@@ -31,6 +34,35 @@ export function DashboardPage() {
   const data = query.data;
 
   const firstName = (user?.full_name ?? "").split(" ")[0];
+
+  const setupSteps = [
+    {
+      title: "Configura tu horario y dirección",
+      description: "Define apertura y cierre, y confirma tu colonia y teléfono.",
+      complete: Boolean(
+        business?.opens_at && business?.closes_at && business?.colony && business?.phone,
+      ),
+      to: "/app/ajustes",
+      action: "Configurar",
+    },
+    {
+      title: "Activa o ajusta tus puntos de fidelidad",
+      description: "Premia a tus vecinos para que vuelvan por más.",
+      complete: Boolean(business?.loyalty_enabled),
+      to: "/app/fidelizacion",
+      action: "Configurar puntos",
+    },
+    {
+      title: "Publica tu primera oferta",
+      description: "Sube una foto, define precio y comparte el enlace con QR.",
+      complete: Boolean(data && data.offers_total > 0),
+      to: "/app/ofertas?nueva=1",
+      action: "Publicar oferta",
+    },
+  ];
+  const completedSetupSteps = setupSteps.filter((item) => item.complete).length;
+  const setupComplete = completedSetupSteps === setupSteps.length;
+  const setupProgress = Math.round((completedSetupSteps / setupSteps.length) * 100);
 
   return (
     <>
@@ -52,6 +84,94 @@ export function DashboardPage() {
           </Button>
         </Link>
       </div>
+
+      {!business?.is_demo && data && !setupComplete && (
+        <section className="mt-5 overflow-hidden rounded-2xl border border-brand-200/80 bg-gradient-to-br from-brand-50/80 via-white to-white shadow-sm dark:border-brand-500/20 dark:from-brand-500/10 dark:via-stone-900 dark:to-stone-900">
+          <div className="p-4 sm:p-5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                <ListChecks className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-display text-base font-bold text-stone-900 dark:text-white">
+                    Completa tu tienda en 3 pasos
+                  </h2>
+                  <span className="rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-brand-700 ring-1 ring-brand-200/80 dark:bg-stone-950/60 dark:text-brand-300 dark:ring-brand-500/20">
+                    {completedSetupSteps}/3 listos
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
+                  Con estos tres pasos tus clientes ya pueden encontrar, apartar y recoger tus
+                  ofertas.
+                </p>
+                <div
+                  className="mt-3 h-1.5 overflow-hidden rounded-full bg-brand-100 dark:bg-brand-500/15"
+                  role="progressbar"
+                  aria-valuenow={completedSetupSteps}
+                  aria-valuemin={0}
+                  aria-valuemax={setupSteps.length}
+                  aria-label="Progreso de configuración de la tienda"
+                >
+                  <div
+                    className="h-full rounded-full bg-brand-600 transition-all duration-300 dark:bg-brand-400"
+                    style={{ width: `${setupProgress}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-2">
+              {setupSteps.map((item) => (
+                <div
+                  key={item.title}
+                  className={cn(
+                    "flex flex-col gap-2 rounded-xl border px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between",
+                    item.complete
+                      ? "border-brand-100 bg-white/70 dark:border-brand-500/15 dark:bg-stone-900/50"
+                      : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900/70",
+                  )}
+                >
+                  <div className="flex items-start gap-2.5">
+                    {item.complete ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" />
+                    ) : (
+                      <Circle className="mt-0.5 h-4 w-4 shrink-0 text-stone-300 dark:text-stone-600" />
+                    )}
+                    <div>
+                      <p
+                        className={cn(
+                          "text-[13px] font-semibold",
+                          item.complete
+                            ? "text-stone-500 dark:text-stone-400"
+                            : "text-stone-800 dark:text-stone-100",
+                        )}
+                      >
+                        {item.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-stone-500 dark:text-stone-400">
+                        {item.description}
+                      </p>
+                    </div>
+                  </div>
+                  {item.complete ? (
+                    <span className="shrink-0 pl-6 text-[11px] font-semibold text-brand-700 dark:text-brand-400 sm:pl-0">
+                      Listo
+                    </span>
+                  ) : (
+                    <Link
+                      to={item.to}
+                      className="inline-flex shrink-0 items-center gap-1 pl-6 text-[11px] font-semibold text-brand-700 transition hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300 sm:pl-0"
+                    >
+                      {item.action} <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {data && data.reservations_pending > 0 && (
         <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/25 dark:bg-amber-500/10 sm:flex-row sm:items-center sm:justify-between">

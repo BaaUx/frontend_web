@@ -11,7 +11,7 @@ import { toast } from "sonner";
 export function SuperAdminLoginPage() {
   const { admin, login } = useSuperAdmin();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("admin@baaux.app");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 

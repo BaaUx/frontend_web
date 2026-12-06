@@ -3,9 +3,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Input";
+import { InstallAppButton } from "@/components/pwa/InstallAppButton";
+import { NotificationToggle } from "@/components/pwa/NotificationToggle";
 import { useApi, useDocumentTitle } from "@/hooks/useApi";
+import { playNotificationSound } from "@/lib/notification-sound";
 import { notificationsService, type NotificationItem } from "@/services/notifications.service";
-import { Bell, CheckCheck, ExternalLink } from "lucide-react";
+import { Bell, CheckCheck, ExternalLink, Volume2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -46,6 +49,23 @@ export function NotificationsPage() {
     <>
       <PageHeader eyebrow="Operación" title="Notificaciones" description="Avisos de apartados, recogidas, vencimientos y puntos." />
       <Card className="mt-6">
+        <CardHeader>
+          <div>
+            <CardTitle className="text-base">Alertas en tu dispositivo</CardTitle>
+            <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
+              Instala baaUx y activa notificaciones para enterarte de nuevos apartados aunque tengas la app cerrada.
+            </p>
+          </div>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-2 pt-4">
+          <InstallAppButton />
+          <NotificationToggle kind="merchant" />
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={playNotificationSound}>
+            <Volume2 className="h-4 w-4" /> Probar sonido
+          </Button>
+        </CardContent>
+      </Card>
+      <Card className="mt-4">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-base">Centro de notificaciones {unread > 0 && <span className="ml-2 rounded-full bg-brand-600 px-2 py-0.5 text-xs text-white">{unread} sin leer</span>}</CardTitle>
           <div className="flex flex-wrap gap-2">

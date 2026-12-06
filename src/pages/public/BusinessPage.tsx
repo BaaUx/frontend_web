@@ -6,9 +6,15 @@ import { LogoMark } from "@/components/ui/Logo";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useApi, useDocumentTitle } from "@/hooks/useApi";
+import {
+  closedScheduleNotice,
+  formatBusinessHours,
+  getBusinessHoursStatus,
+  RESERVATION_RULES_TEXT,
+} from "@/lib/business-hours";
 import { mapsLink, whatsappLink } from "@/lib/utils";
 import { publicService } from "@/services/public.service";
-import { MapPin, MessageCircle, PackageSearch, Store } from "lucide-react";
+import { Clock3, MapPin, MessageCircle, PackageSearch, ShieldCheck, Store } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -17,6 +23,8 @@ export function BusinessPage() {
   const [page, setPage] = useState(1);
   const query = useApi(() => publicService.business(slug, page), [slug, page]);
   const business = query.data?.business;
+  const hours = getBusinessHoursStatus(business?.opens_at, business?.closes_at);
+  const schedule = formatBusinessHours(business?.opens_at, business?.closes_at);
 
   useDocumentTitle(business?.name ?? "Comercio");
 
@@ -111,6 +119,14 @@ export function BusinessPage() {
               <span className="inline-flex items-center gap-1">
                 <MapPin className="h-3.5 w-3.5" /> {business.colony}, {business.city}
               </span>
+              {schedule && (
+                <span className="inline-flex items-center gap-1">
+                  <Clock3 className="h-3.5 w-3.5" /> {schedule}
+                  <span className={hours.isOpen ? "font-semibold text-brand-700 dark:text-brand-400" : "font-semibold text-amber-700 dark:text-amber-400"}>
+                    · {hours.isOpen ? "Abierto ahora" : "Cerrado ahora"}
+                  </span>
+                </span>
+              )}
             </div>
           </div>
 
@@ -129,6 +145,25 @@ export function BusinessPage() {
             </div>
           </div>
         </div>
+      </div>
+
+      {hours.hasSchedule && !hours.isOpen && (
+        <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          <Clock3 className="mt-0.5 h-5 w-5 shrink-0" />
+          <div>
+            <p className="text-sm font-semibold">Este comercio está cerrado ahora</p>
+            <p className="mt-0.5 text-xs leading-relaxed opacity-90">
+              {closedScheduleNotice(business.opens_at)}
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50/60 p-4 text-[11px] leading-relaxed text-brand-900 dark:border-brand-800 dark:bg-brand-500/10 dark:text-brand-200">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+        <p>
+          <span className="font-semibold">Topes del apartado:</span> {RESERVATION_RULES_TEXT}
+        </p>
       </div>
 
       <div className="mt-8 flex items-end justify-between gap-4">

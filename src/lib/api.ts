@@ -78,13 +78,14 @@ export const tokenStore = {
   },
 };
 
-type RequestOptions = Omit<RequestInit, "body"> & { body?: unknown };
+type RequestOptions = Omit<RequestInit, "body"> & { body?: unknown; tokenKind?: TokenKind };
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const kind = kindForPath(path, options.method);
+  const { tokenKind, ...init } = options;
+  const kind = tokenKind ?? kindForPath(path, init.method);
   const token = tokenStore.get(kind);
-  const headers = new Headers(options.headers);
-  if (!(options.body instanceof FormData)) {
+  const headers = new Headers(init.headers);
+  if (!(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -92,13 +93,13 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   let response: Response;
   try {
     response = await fetch(`${API_BASE}/api${path}`, {
-      ...options,
+      ...init,
       headers,
       body:
-        options.body instanceof FormData
-          ? options.body
-          : options.body !== undefined
-            ? JSON.stringify(options.body)
+        init.body instanceof FormData
+          ? init.body
+          : init.body !== undefined
+            ? JSON.stringify(init.body)
             : undefined,
     });
   } catch {
@@ -137,11 +138,15 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 }
 
 export const http = {
-  get: <T>(path: string) => request<T>(path),
-  post: <T>(path: string, body?: unknown) => request<T>(path, { method: "POST", body }),
-  patch: <T>(path: string, body?: unknown) => request<T>(path, { method: "PATCH", body }),
-  put: <T>(path: string, body?: unknown) => request<T>(path, { method: "PUT", body }),
-  delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+  get: <T>(path: string, tokenKind?: TokenKind) => request<T>(path, { tokenKind }),
+  post: <T>(path: string, body?: unknown, tokenKind?: TokenKind) =>
+    request<T>(path, { method: "POST", body, tokenKind }),
+  patch: <T>(path: string, body?: unknown, tokenKind?: TokenKind) =>
+    request<T>(path, { method: "PATCH", body, tokenKind }),
+  put: <T>(path: string, body?: unknown, tokenKind?: TokenKind) =>
+    request<T>(path, { method: "PUT", body, tokenKind }),
+  delete: <T>(path: string, tokenKind?: TokenKind) =>
+    request<T>(path, { method: "DELETE", tokenKind }),
   upload: <T>(path: string, file: File) => {
     const form = new FormData();
     form.append("file", file);

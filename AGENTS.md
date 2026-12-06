@@ -1,0 +1,274 @@
+# AGENTS.md — frontend_WebBaaUx
+
+## 1. Directiva de mantenimiento
+
+Este archivo es la fuente de verdad operativa para agentes que trabajen en `frontend_WebBaaUx/`. Antes de cambiar código, rutas, variables de entorno, contratos HTTP o comandos, lee la sección correspondiente y actualiza este documento en el mismo cambio.
+
+Reglas obligatorias:
+
+- No inventar endpoints ni campos: el contrato real vive en `src/services/*.ts` y `src/types/index.ts`; si el backend cambia, actualizar ambos.
+- No exponer valores reales de `.env` ni secretos. Solo se documentan nombres de variables `VITE_*` y su propósito.
+- Toda modificación debe pasar `npm run typecheck` y `npm run build` antes de considerarse terminada.
+- Mantener el idioma de la UI en español (`es-MX`) y las convenciones visuales descritas en la sección 5.
+- No agregar dependencias sin justificar tamaño, alternativa nativa y uso concreto.
+- Respetar `strict`, `noUnusedLocals` y `noUnusedParameters` de TypeScript; no silenciar errores con `any`, `as any` o `@ts-ignore` salvo deuda ya documentada y con plan de retiro.
+- Si se toca autenticación, rutas o tokens, revisar la sección 4 completa antes de ejecutar.
+
+## 2. Stack, entorno y despliegue SPA
+
+### Stack declarado
+
+| Área | Tecnología | Versión declarada en `package.json` |
+|---|---|---|
+| UI | React + React DOM | `^19.0.0` |
+| Lenguaje | TypeScript | `~5.7.2` |
+| Build/dev server | Vite | `^6.0.7` |
+| Plugin React | `@vitejs/plugin-react` | `^4.3.4` |
+| Router | `react-router-dom` | `^6.28.1` |
+| Formularios | `react-hook-form` + `@hookform/resolvers` + `zod` | `^7.54.2` / `^3.9.1` / `^3.24.1` |
+| Estilos | Tailwind CSS + PostCSS + Autoprefixer | `^3.4.17` / `^8.4.49` / `^10.4.20` |
+| Animación | `framer-motion` | `^11.15.0` |
+| Gráficas | `recharts` | `^2.15.0` |
+| Iconos | `lucide-react` | `^0.468.0` |
+| Fechas | `date-fns` | `^4.1.0` |
+| QR | `qrcode.react` | `^4.2.0` |
+| Imagen a PNG | `html-to-image` | `^1.11.11` |
+| Toasts | `sonner` | `^1.7.1` |
+| Utilidades CSS | `clsx` + `tailwind-merge` | `^2.1.1` / `^2.6.0` |
+| PWA y push | Manifest + Service Worker + Web Push + Web Audio API | Nativo del navegador, sin dependencias |
+
+### Entorno
+
+| Variable | Uso | Valor por defecto |
+|---|---|---|
+| `VITE_API_URL` | Base URL del backend. `src/lib/api.ts` construye `${API_BASE}/api${path}`. | Vacío: mismo origen (`/api/...`) |
+
+- `.env.example` solo declara `VITE_API_URL`; no contiene secretos.
+- En desarrollo, `vite.config.ts` proxyfica `/api`, `/uploads` y `/demo` a `http://127.0.0.1:8001`. El puerto del frontend es `5173`.
+- El README menciona el backend en `8000`, pero la configuración real de Vite apunta a `8001`. Usar `8001` o ajustar el proxy de forma explícita.
+- En producción no hay proxy de Vite: si el frontend y la API no comparten origen, `VITE_API_URL` debe apuntar al backend con CORS habilitado.
+- Service Worker y Web Push requieren HTTPS en producción (o `localhost` en desarrollo). El `manifest.webmanifest` se enlaza desde `index.html`.
+
+### Despliegue SPA
+
+- `vercel.json` reescribe `/(.*)` → `/index.html` para que React Router resuelva rutas profundas.
+- `dist/` es el artefacto de `npm run build`.
+- CI: `.github/workflows/ci.yml` ejecuta `npm ci`, `npm run typecheck` y `npm run build` en push/PR a `staging` y `main`.
+- No hay variables de entorno de producción en el repositorio; deben configurarse en el proveedor.
+
+## 3. Comandos exactos
+
+Ejecutar desde `frontend_WebBaaUx/`:
+
+| Comando | Efecto |
+|---|---|
+| `npm install` | Instala dependencias. |
+| `Copy-Item .env.example .env` (PowerShell) / `cp .env.example .env` | Crea `.env` local; opcional en desarrollo porque el proxy funciona sin variable. |
+| `npm run dev` | Levanta Vite en `http://localhost:5173`. |
+| `npm run typecheck` | Ejecuta `tsc --noEmit`. |
+| `npm run build` | Ejecuta `tsc --noEmit && vite build`; genera `dist/`. |
+| `npm run preview` | Sirve el build de producción localmente. |
+| `npm ci` | Instalación reproducible usada por CI. |
+
+No existe script de lint ni de tests en `package.json`; no inventar `npm run lint` ni `npm test`.
+
+## 4. Cliente HTTP, tokens y estado
+
+### Cliente HTTP (`src/lib/api.ts`)
+
+| Elemento | Comportamiento |
+|---|---|
+| `API_BASE` | `import.meta.env.VITE_API_URL ?? ""`. |
+| `ApiError` | Expone `status: number`, `code: string`, `fieldErrors: Record<string, string>`. |
+| `http.get/post/patch/put/delete` | Envían JSON salvo que el body sea `FormData`. Aceptan un tercer argumento opcional `TokenKind` para endpoints compartidos (por ejemplo `/push/*`). |
+| `http.upload(path, file)` | Envía `FormData` con campo `file`. |
+| Cabeceras | `Content-Type: application/json` si no es `FormData`; `Authorization: Bearer <token>` si existe token del tipo calculado. |
+| Error de red | Lanza `ApiError` con `status = 0`, `code = "network_error"`. |
+| `204` | Devuelve `undefined`. |
+| Error HTTP | Usa `payload.detail`, `payload.code` y `payload.errors[]` (`field`, `message`). |
+
+### Contratos de servicios destacados
+
+| Servicio | Método | Contrato |
+|---|---|---|
+| `offersService.aiDraft` (`src/services/offers.service.ts`) | `POST /offers/ai-draft` | Envía `FormData` con `prompt?` (texto) e `image?` (`File`). Devuelve `OfferAiDraft`: `title`, `description`, `original_price_cents`, `price_cents`, `stock`, `expires_time_local`. |
+| `offersService.update` (`src/services/offers.service.ts`) | `PATCH /offers/{id}` | Actualización parcial. `OffersPage` lo usa para “Descontar 1 en mostrador” enviando `{ stock: stock - 1 }`. |
+| `businessService.update` (`src/services/auth.service.ts`) | `PATCH /business` | Perfil del comercio. Acepta `opens_at`/`closes_at` (`"HH:MM"` 24 h) además de los datos de contacto. `Business` y `PublicBusiness` los exponen como `string \| null` opcional. |
+| `pushService` (`src/services/push.service.ts`) | `GET /push/vapid-public-key` · `POST /push/subscribe` · `POST /push/unsubscribe` | VAPID devuelve `{ public_key: string }`. `subscribe` envía el `PushSubscriptionJSON` (`endpoint`, `keys`, `expirationTime`). `unsubscribe` envía `{ endpoint }`. El token (`merchant` o `customer`) se pasa explícito porque `/push/*` no se deduce por ruta. |
+
+### Tokens y selección de sesión
+
+| Tipo (`TokenKind`) | Clave en `localStorage` |
+|---|---|
+| `merchant` | `baaux.token.merchant` |
+| `customer` | `baaux.token.customer` |
+| `superadmin` | `baaux.token.superadmin` |
+| Legado | `baaux.token` (se migra una vez leyendo `payload.kind` del JWT) |
+
+`kindForPath(path, method)` decide qué token adjuntar:
+
+1. `path` empieza con `/customer/` → `customer`.
+2. `POST` a `/public/offers/:id/reservations` → `customer`.
+3. `path` empieza con `/superadmin/` → `superadmin`.
+4. `path` empieza con `/admin/` → `superadmin` si existe token de superadmin; en caso contrario `merchant`.
+5. Cualquier otro caso → `merchant`.
+
+Consecuencia real: si en el mismo navegador coexisten tokens `superadmin` y `merchant`, las llamadas del panel de comercio a `/admin/*` (`AdminPage`) usarán el token de superadmin. Está documentado en la sección 6.
+
+### Manejo de 401
+
+- Si la respuesta es `401` y había token, y la ruta **no** termina en `/auth/me`, `api.ts` borra el token de ese `kind` y emite `window.dispatchEvent(new CustomEvent("baaux:unauthorized", { detail: { kind } }))`.
+- `AuthContext`, `CustomerAuthContext` y `SuperAdminContext` escuchan `baaux:unauthorized` y cierran la sesión correspondiente.
+- Las rutas `/auth/me` quedan excluidas para no borrar el token durante el arranque; eso permite que un token inválido persista si el fallo no es 401.
+
+### Estado global (orden en `src/main.tsx`)
+
+`ThemeProvider` → `AuthProvider` → `CustomerAuthProvider` → `SuperAdminProvider` → `App` (dentro de `BrowserRouter`), más `LogoIntro`, `ScrollToTop` y `Toaster` de `sonner`.
+
+- `src/main.tsx` registra `/sw.js` al cargar la app si el navegador soporta Service Workers. El archivo vive en `public/sw.js` y solo se usa para Web Push y `notificationclick`; no hay caché offline.
+- `public/manifest.webmanifest` declara `baaUx` como PWA instalable (`display: standalone`, `theme_color: #059669`, `background_color: #FAFAF9`).
+
+| Contexto | Responsabilidad | Persistencia |
+|---|---|---|
+| `src/context/ThemeContext.tsx` | Tema claro/oscuro por clase en `<html>`. | `baaux.theme` |
+| `src/context/AuthContext.tsx` | Sesión de comercio: `user`, `business`, login, registro, logout, `refresh`, `updateBusiness`, `updateUser`. | Token `merchant` |
+| `src/context/CustomerAuthContext.tsx` | Sesión de cliente: `customer`, reservas hidratadas, login, registro, logout, `updateCustomer`, `refreshReservations`. | Token `customer` + `baaux.favorites` |
+| `src/context/SuperAdminContext.tsx` | Sesión de superadministrador; valida con `GET /superadmin/auth/me`. | Token `superadmin` |
+
+- `isAuthenticated` se deriva de `Boolean(user)` o `Boolean(customer)`, no del token.
+- `AuthContext.refresh()` intenta `authService.me()`; si falla, prueba `customerAuthService.me()` para no destruir una sesión de cliente, pero puede enmascarar fallos reales y dejar un token de comercio inválido.
+- `CustomerAuthContext.refresh()` no borra el token de cliente ante errores distintos de 401; el usuario puede quedar con UI deslogueada y token residual.
+- Favoritos: `src/lib/favorites.ts` guarda IDs en `baaux.favorites` y se sincroniza con `customerFavoritesService` (`/customer/favorites`). El evento local es `baaux:favorites`.
+
+### Hooks (`src/hooks/useApi.ts`)
+
+| Hook | Comportamiento |
+|---|---|
+| `useApi(loader, deps)` | Devuelve `{ data, loading, error, reload, setData }`. Ejecuta `loader` al montar y cuando cambian `deps` o `version`. No usa `AbortController`; una respuesta vieja puede pisar a una nueva. |
+| `useDebounce(value, delay = 350)` | Retrasa valores de búsqueda. |
+| `useDocumentTitle(title)` | Aplica `"<title> · baaUx"`. |
+| `useCountdown(target)` | Etiqueta de tiempo restante; actualiza cada 30 s. |
+
+## 5. Mapa de rutas, guards y convenciones UI
+
+### Rutas (`src/App.tsx`)
+
+| Ruta | Componente | Layout / guard |
+|---|---|---|
+| `/` | `LandingPage` | `PublicLayout` |
+| `/comercios` | `OwnerLandingPage` | `PublicLayout` |
+| `/ofertas` | `ExplorePage` | `PublicLayout` |
+| `/ofertas/:publicId` | `OfferDetailPage` | `PublicLayout` |
+| `/tienda/:slug` | `BusinessPage` | `PublicLayout` |
+| `/reserva` | `ReservationPage` | `PublicLayout` |
+| `/reserva/:code` | `ReservationPage` | `PublicLayout` |
+| `/mi-tienda` | `CustomerHomePage` | `PublicLayout` |
+| `/mi-cuenta` | `CustomerAccountPage` | `PublicLayout` |
+| `/quienes-somos` | `AboutPage` | `PublicLayout` |
+| `/terminos` | `TermsPage` | `PublicLayout` |
+| `/privacidad` | `PrivacyPage` | `PublicLayout` |
+| `*` | `NotFoundPage` | `PublicLayout` |
+| `/login` | `LoginPage` | Sin layout público |
+| `/registro` | `RegisterPage` | Sin layout público |
+| `/cliente/login` | `CustomerLoginPage` | Sin layout público |
+| `/cliente/registro` | `CustomerRegisterPage` | Sin layout público |
+| `/recuperar` | `ResetPasswordPage` | Sin layout público |
+| `/superadmin/login` | `SuperAdminLoginPage` | Sin layout público |
+| `/superadmin` | `SuperAdminPage` | Guard interno: `Navigate` a `/superadmin/login` si no hay admin |
+| `/app` | `DashboardPage` | `ProtectedRoute` + `AppShell` |
+| `/app/ofertas` | `OffersPage` | `ProtectedRoute` + `AppShell` |
+| `/app/reservas` | `ReservationsPage` | `ProtectedRoute` + `AppShell` |
+| `/app/validar` | `ValidatePage` | `ProtectedRoute` + `AppShell` |
+| `/app/fidelizacion` | `LoyaltyPage` | `ProtectedRoute` + `AppShell` |
+| `/app/sucursales` | `BranchesPage` | `ProtectedRoute` + `AppShell` |
+| `/app/admin` | `AdminPage` | `ProtectedRoute` + `AppShell`; visible solo si `business.is_admin` |
+| `/app/analitica` | `AnalyticsPage` | `ProtectedRoute` + `AppShell` |
+| `/app/notificaciones` | `NotificationsPage` | `ProtectedRoute` + `AppShell` |
+| `/app/ajustes` | `SettingsPage` | `ProtectedRoute` + `AppShell` |
+
+`ProtectedRoute` (`src/components/layout/ProtectedRoute.tsx`) muestra pantalla de carga mientras `AuthContext.loading`; si no hay sesión redirige a `/login` con `state.from`.
+
+### Carga diferida
+
+- `src/App.tsx` importa con `React.lazy()` las páginas privadas de `/app/*`, el panel `/superadmin*`, y las vistas secundarias `/quienes-somos`, `/terminos` y `/privacidad`.
+- `<Suspense fallback={<PageLoader />}>` envuelve las rutas en `App.tsx`; `PublicLayout` y `AppShell` tienen su propio `Suspense` alrededor del `Outlet` para conservar navbar/sidebar mientras carga el chunk.
+- `PageLoader` (`src/components/ui/PageLoader.tsx`) usa `Skeleton` y `CardSkeleton`. El build mantiene `index-*.js` por debajo de 500 kB; `recharts` y los vendors conservan sus chunks propios.
+
+### Navegación y layouts
+
+- `PublicLayout`: `PublicNavbar` + `Outlet` + `PublicFooter` + `MobileBottomNav`.
+- `AppShell`: sidebar fija de 264 px en desktop, drawer móvil, header sticky, breadcrumb por ruta, toggle de tema, menú de usuario y banner de demo.
+- `MobileBottomNav`: navegación inferior móvil para rutas públicas.
+- `ScrollToTop`: restaura scroll al cambiar de ruta.
+- `LogoIntro`: animación de entrada de marca; no bloquea rutas.
+
+### Landings públicas
+
+- `LandingPage` es solo un orquestador: `HeroSection`, `CategoriesSection`, `LiveOffersSection`, `HowItWorksSection`, `BenefitsSection`, `FaqSection` y `OwnerCtaSection`, todos en `src/components/public/landing/`.
+- `OwnerLandingPage` replica la misma arquitectura modular: `OwnerHeroSection`, `OwnerProblemStepsSection`, `OwnerLiveOffersSection`, `OwnerValueSplitSection`, `OwnerFaqContactSection` y `OwnerFinalCtaSection`, con contenido en `owner-landing.data.ts`. Todos usan `fadeUp`/`stagger` de `landing.motion.ts` y respetan `useReducedMotion`.
+- La landing de comercios conserva `useDocumentTitle`, `tryDemo` (`demo@baaux.app` / `demo1234`), `publicService.offers({ page_size: 3 })` con skeletons y error, `<CommercialSection />` y las anclas `#inicio`, `#como-funciona` y `#contacto`.
+- El hero de comercios usa retícula arquitectónica con máscara radial, `pt-6 sm:pt-8 lg:pt-8`, y un Bento de 3 módulos: oferta activa con foto real y HUD (`12/15 apartados`, ingresos del día en `tabular-nums`), QR copiable con enlace corto y ticket de validación en mostrador. No reintroducir `AnimatedSpheres`, `PulseMockup`, badges rotados, ilustraciones `/demo/*.svg` ni encabezados `uppercase`.
+- Imágenes de landing: `public/images/landing/*.jpg` son fotos Pexels optimizadas a máx. 2000 px y calidad ~82. La landing de comercios usa `pexels-dan-collier-43719888-7418152.jpg` en el hero y `pexels-brian-guzman-2161837316-37773117.jpg` en propuesta de valor; `banner-local.jpg` se reutiliza en la segunda tarjeta. No usar `banner-bakery.jpg` ni `banner-fresh.jpg` en la landing de comercios porque pertenecen a la landing de clientes. `pexels-buxteh-13814030.jpg`, `pexels-coldbeer-277046249-17590692.jpg` y `pexels-elliot-fz-45760245-16117709.jpg` quedan disponibles sin uso. Vite sirve los assets como `/images/landing/<archivo>`.
+
+### Convenciones UI
+
+| Tema | Convención |
+|---|---|
+| Alias | `@/` → `src/` en `vite.config.ts` y `tsconfig.json`. Usar imports `@/...`. |
+| Tailwind | `darkMode: "class"`; paleta `brand` esmeralda 50–950; neutros `stone`; fuentes `Inter` (sans) y `Plus Jakarta Sans` (`font-display`). |
+| Utilidad de clases | `cn()` de `src/lib/utils.ts` (clsx + tailwind-merge). |
+| Botones | `src/components/ui/Button.tsx`: variantes `primary`, `secondary`, `outline`, `ghost`, `danger`, `success`; tamaños `sm`, `md`, `lg`, `icon`; prop `loading`. |
+| Formularios | `react-hook-form` + `zodResolver`; `Field` con `label`, `htmlFor`, `error`, `hint`, `required`; `noValidate` en `<form>`; `maxLength` en inputs. |
+| Dinero | Siempre centavos enteros en API (`*_cents`); `money(cents)` formatea MXN. En captura de precios se escribe en pesos y se convierte con `Math.round(Number(valor) * 100)`. |
+| Fechas | `date-fns` con locale `es`; helpers `formatDate`, `formatDateTime`, `pickupLabel`, `expiryLabel`, `relativeTime`; en algunos puntos se usa `toLocaleString("es-MX")`. |
+| Toasts | `sonner`: `toast.success` / `toast.error`; mensajes de error con `errorMessage(error)`. |
+| Estados vacíos/carga | `EmptyState`, `Skeleton`, `CardSkeleton`, `TableSkeleton`. |
+| Badges de estado | `OfferStatusBadge`, `ReservationStatusBadge`. |
+| Menús de acciones | `ActionMenu` (`src/components/ui/ActionMenu.tsx`) abre el menú con `createPortal` en `document.body`, `position: fixed` y `z-[60]` para que `overflow-x-auto` no lo recorte. Alinea a la derecha con `getBoundingClientRect()` y lo abre hacia arriba si no hay espacio debajo. Cierra con clic fuera, `Escape`, `resize` y `scroll` (`capture: true`); expone `aria-haspopup="menu"`, `aria-expanded`, `role="menu"`/`menuitem` y navegación con flechas. |
+| Modales | `Modal`, `ConfirmDialog`; en móvil se usan hojas inferiores con `rounded-t-3xl`. |
+| Precios y stock | `OfferFormModal` valida precio original ≥ precio de oferta y vigencia futura en horario local. |
+| Horario del comercio | `SettingsPage` captura `opens_at`/`closes_at` con `type="time"` y `disabled={!canMutate}` en demo; exige ambos o ninguno y cierre > apertura. `OfferDetailPage`, `BusinessPage` y `ReservationPage` muestran el horario, si está abierto/cerrado ahora y un aviso de próxima apertura cuando aplica. La comparación usa la hora local del cliente. |
+| Topes de apartado | Reglas visibles en `OfferDetailPage`, `BusinessPage`, `ReservationPage` y `ReservationForm`: máx. 3 unidades por apartado, máx. 2 apartados activos y 15 min de tolerancia. `ReservationForm` limita la cantidad y bloquea el envío al llegar a 2 apartados activos. |
+| “Al cierre” / “Mañana al cierre” | En `OfferFormModal`, “Al cierre” fija `expires_at` con `business.closes_at` (fallback `21:00`) para hoy; “Mañana al cierre” usa la misma hora y envía la vigencia al día siguiente. El campo es una hora local y el formulario calcula la fecha al guardar. |
+| Formulario de oferta | `OfferFormModal` en 2 pasos con indicador “Paso 1: Foto con IA” / “Paso 2: Detalles y precio”. Crear abre en Paso 1; editar (cualquier `offer`) abre en Paso 2. El footer solo muestra “Publicar/Guardar” en Paso 2. |
+| Foto de oferta | Paso 1: área táctil amplia con vista previa, `accept="image/*"` + `capture="environment"`, botones “Tomar foto”/“Subir” y “Quitar”. |
+| IA de ofertas | Paso 1: “Analizar foto con IA y continuar” se habilita con foto o nota, se desactiva en demo y llama `offersService.aiDraft({ image, prompt })`; rellena título, descripción, precios, stock y hora, y avanza a Paso 2. “Continuar sin IA (llenar manual)” evita el bloqueo. |
+| Etiquetas del formulario | Paso 2 usa labels/hints descriptivos para título, precio normal, precio especial, stock y hora límite; muestra ahorro en % y pesos, chips de stock (3/5/10/20/Otro) y chips de vigencia (En 2 h, 6:00 PM, 8:00 PM, Al cierre, Mañana al cierre). Las opciones avanzadas quedan colapsadas. |
+| Horario obligatorio | Si faltan `opens_at` o `closes_at`, `OfferFormModal` bloquea la creación con aviso y enlace a `/app/ajustes`; `OffersPage` muestra un banner equivalente. Editar una oferta existente no se bloquea. |
+| Checklist de primer ingreso | `DashboardPage` muestra “Completa tu tienda en 3 pasos” (horario/dirección, fidelidad y primera oferta) con progreso y acciones directas; se oculta cuando los 3 pasos están listos o si `business.is_demo`. |
+| Puntos de fidelidad | `OfferFormModal` no configura puntos: el sistema los calcula con la configuración del comercio (`loyalty_enabled`, `points_per_currency`, `points_per_purchase`). |
+| Dictado por voz | Web Speech API nativa (`SpeechRecognition` / `webkitSpeechRecognition`) con `lang = "es-MX"`, `interimResults = true`; botón `Mic`/`MicOff` solo si el navegador lo soporta, dentro del Paso 1. Al detener el dictado se lanza el borrador de IA. |
+| Flyer y compartir | `FlyerModal` usa `html-to-image` + `QRCodeSVG`; “Compartir por WhatsApp” intenta `navigator.share` con el PNG y cae a descarga + `wa.me`. `OffersPage` ofrece compartir el enlace en 1 clic. |
+| Descuento en mostrador | En `OffersPage`, “Descontar 1 en mostrador” hace `PATCH /offers/{id}` con `stock - 1`; deshabilitado en demo, ofertas no activas o sin unidades disponibles. |
+| Pausa rápida | En `OffersPage`, “Ya se acabó (Pausar)” hace `PATCH /offers/{id}/status` con `paused` sin confirmación. Detiene nuevos apartados y conserva válidos los QR/códigos ya emitidos. Deshabilitado en demo. |
+| PWA y push | `InstallAppButton` usa `beforeinstallprompt`/`appinstalled`; `NotificationToggle` pide permiso, obtiene la VAPID key y registra la suscripción con el token `merchant` o `customer`. Ambos controles aparecen en `AppShell`/`NotificationsPage` (comercio) y `CustomerAccountPage` (cliente). |
+| Aviso sonoro del panel | `AppShell` consulta `/business/notifications/unread-count` cada 15 s. Si el contador sube, muestra un `toast` de `sonner` y reproduce un timbre breve con Web Audio API (sin `.mp3`). El contexto de audio se desbloquea con el primer `pointerdown`. |
+| Demo | `business.is_demo` implica solo lectura. `AppShell` muestra banner y bloquea "Nueva oferta"; `OffersPage` y `DashboardPage` deshabilitan creación, descuento rápido y pausa rápida; `SettingsPage` bloquea horario y guardado. El resto de acciones no está cubierto de forma consistente (ver sección 6). |
+
+## 6. Deuda técnica real y puntos ciegos
+
+| Severidad | Archivo(s) | Problema real | Impacto | Acción recomendada |
+|---|---|---|---|---|
+| Alta | `src/pages/superadmin/SuperAdminPage.tsx` | `saveCommercial` fuerza `demo_enabled: true` e `is_available: true` sin leer el estado real. | Guardar precios puede reactivar demo/disponibilidad accidentalmente. | Incluir ambos campos en el formulario o preservar los valores de `commercial.data`. |
+| Alta | `src/lib/api.ts` | `kindForPath` elige `superadmin` para todo `/admin/*` si existe ese token. | Un merchant con sesión de superadmin abierta en el mismo navegador usa el token equivocado en `/app/admin`. | Separar prefijos (`/admin` de plataforma vs `/business` de merchant) o pasar el `kind` explícito por servicio. |
+| Alta | `src/context/AuthContext.tsx` | `refresh()` prueba `customerAuthService.me()` ante cualquier fallo de comercio y no limpia el token de comercio inválido si el cliente sí existe. | Sesión de comercio zombie; requests posteriores con token inválido. | Distinguir 401/403 de errores de red y limpiar el token correspondiente. |
+| Media | `src/services/saas.service.ts` | `summary`, `detail`, `commercial`, `payments`, `createPlan` y `registerPayment` usan `Record<string, unknown>`. | Casts inseguros en `SuperAdminPage` (`as number`, `as string`, `JSON.stringify`). | Definir interfaces reales en `src/types/index.ts` y usarlas. |
+| Media | `src/pages/app/{ReservationsPage,ValidatePage,LoyaltyPage,BranchesPage,AdminPage}.tsx` | No respetan `business.is_demo`; botones de mutación siguen activos. `SettingsPage` y `OffersPage` ya usan `canMutate`. | La demo puede intentar operar y depender solo del backend para rechazar. | Centralizar un helper `canMutate = !business?.is_demo` y aplicarlo a acciones. |
+| Media | `src/lib/api.ts` | Tokens en `localStorage`; no hay refresh token ni expiración proactiva. | Riesgo de XSS y sesiones largas; solo se reacciona a 401. | Evaluar cookies `HttpOnly` o al menos expiración/renovación explícita. |
+| Media | `src/pages/app/ValidatePage.tsx` y `src/pages/app/ReservationsPage.tsx` | `(window as any).BarcodeDetector`, `catch (e: any)` y `setTimeout`/`requestAnimationFrame` sin cancelación robusta. | Fallos silenciosos y escaneo que puede seguir activo tras desmontar. | Tipar la API experimental y centralizar el ciclo de vida de la cámara. |
+| Baja | `public/images/` | Directorio sin seguimiento en Git (`?? public/images/`). | Contenido local no reproducible en CI/despliegue. | Decidir si se versiona o se elimina; ajustar `.gitignore` si es temporal. |
+| Baja | `src/pages/public/OwnerLandingPage.tsx` | Credenciales demo hardcodeadas: `demo@baaux.app` / `demo1234`. | Riesgo si el backend reutiliza esas credenciales en producción. | Mover a configuración de entorno o eliminar el acceso automático. |
+| Baja | `src/pages/app/SettingsPage.tsx` | El plan muestra "Demo" para cualquier plan distinto de `pro` y el texto dice "Sin límites activos en esta demo". | Confusión para cuentas reales. | Derivar etiqueta de `business.plan` y `is_demo`. |
+| Baja | `src/hooks/useApi.ts` | Sin `AbortController` ni deduplicación; `loaderRef` se reasigna en cada render. | Condiciones de carrera al cambiar filtros rápido. | Añadir cancelación y clave de request. |
+| Baja | Repositorio | No hay ESLint, tests ni `ErrorBoundary`. | Regresiones no detectadas; errores de render tumban la app. | Añadir lint/test mínimos y un boundary global. |
+| Baja | `src/lib/utils.ts` | `mapsLink` y valores por defecto asumen "Mérida". | Difícil reutilizar en otras ciudades. | Parametrizar ciudad/estado. |
+
+### Puntos ciegos operativos
+
+- No hay validación runtime de respuestas: los tipos de `src/types/index.ts` son una promesa, no una garantía.
+- El backend debe estar en `127.0.0.1:8001` para el flujo de desarrollo; el README dice `8000`.
+- Sin `VITE_API_URL`, el build de producción espera que `/api` esté en el mismo origen.
+- El escaneo QR depende de `BarcodeDetector`, no disponible en todos los navegadores; el fallback manual es obligatorio.
+- El Service Worker solo atiende `push` y `notificationclick`; no hay caché offline ni estrategia de actualización. Web Push requiere HTTPS (o `localhost`) y permiso explícito del usuario.
+- La demo no está aislada de mutaciones en todas las pantallas; el backend es la última defensa.
+- No hay manejo de expiración de sesión más allá del 401; una pestaña abierta puede quedar con estado inconsistente.

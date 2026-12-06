@@ -26,6 +26,8 @@ export interface Business {
   phone: string | null;
   whatsapp: string | null;
   logo_url: string | null;
+  opens_at?: string | null;
+  closes_at?: string | null;
   plan: "free" | "pro" | string;
   is_active: boolean;
   is_admin: boolean;
@@ -48,6 +50,8 @@ export interface PublicBusiness {
   phone: string | null;
   whatsapp: string | null;
   logo_url: string | null;
+  opens_at?: string | null;
+  closes_at?: string | null;
 }
 
 export type OfferStatus = "active" | "paused" | "closed" | "expired" | "sold_out";
@@ -100,6 +104,15 @@ export interface OfferPublic {
   status: OfferStatus;
   expires_at: string;
   business: PublicBusiness;
+}
+
+export interface OfferAiDraft {
+  title: string;
+  description: string | null;
+  original_price_cents: number;
+  price_cents: number;
+  stock: number;
+  expires_time_local: string;
 }
 
 export type ReservationStatus =

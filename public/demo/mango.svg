@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" role="img" aria-label="Mangos de temporada">
+  <defs>
+    <linearGradient id="mango-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ECFCCB" />
+      <stop offset="1" stop-color="#D9F99D" />
+    </linearGradient>
+    <radialGradient id="mango-body" cx="35%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#FDE68A" />
+      <stop offset="0.55" stop-color="#FBBF24" />
+      <stop offset="1" stop-color="#F97316" />
+    </radialGradient>
+    <radialGradient id="mango-body-2" cx="30%" cy="25%" r="80%">
+      <stop offset="0" stop-color="#FEF3C7" />
+      <stop offset="0.5" stop-color="#FACC15" />
+      <stop offset="1" stop-color="#EA580C" />
+    </radialGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#65A30D" />
+      <stop offset="1" stop-color="#166534" />
+    </linearGradient>
+    <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#365314" flood-opacity="0.22" />
+    </filter>
+  </defs>
+
+  <rect width="600" height="450" rx="36" fill="url(#mango-bg)" />
+  <circle cx="505" cy="88" r="58" fill="#BEF264" opacity="0.55" />
+  <circle cx="92" cy="370" r="74" fill="#A3E635" opacity="0.35" />
+
+  <g filter="url(#soft-shadow)">
+    <g transform="translate(198 122) rotate(-18 110 120)">
+      <ellipse cx="110" cy="120" rx="94" ry="112" fill="url(#mango-body)" />
+      <path d="M111 17c9-24 29-38 54-41-8 22-25 38-54 41Z" fill="url(#leaf)" />
+      <path d="M109 20c-8-20-25-31-47-34 6 19 21 31 47 34Z" fill="#4D7C0F" />
+      <path d="M74 70c-16 22-22 48-17 75 3 17 12 31 26 42" fill="none" stroke="#FDBA74" stroke-width="9" stroke-linecap="round" opacity="0.55" />
+      <path d="M62 142c17 31 44 49 78 53" fill="none" stroke="#C2410C" stroke-width="7" stroke-linecap="round" opacity="0.22" />
+    </g>
+
+    <g transform="translate(330 160) rotate(16 90 100)">
+      <ellipse cx="90" cy="100" rx="78" ry="94" fill="url(#mango-body-2)" />
+      <path d="M92 11c8-20 24-32 45-35-7 19-21 32-45 35Z" fill="url(#leaf)" />
+      <path d="M57 58c-12 18-17 39-13 61 2 14 9 25 20 34" fill="none" stroke="#FDE68A" stroke-width="8" stroke-linecap="round" opacity="0.65" />
+      <path d="M46 118c14 26 36 41 64 45" fill="none" stroke="#9A3412" stroke-width="6" stroke-linecap="round" opacity="0.2" />
+    </g>
+
+    <g transform="translate(120 250) rotate(8 80 80)">
+      <ellipse cx="80" cy="80" rx="66" ry="78" fill="#F59E0B" />
+      <path d="M82 8c6-16 19-26 36-28-6 15-17 26-36 28Z" fill="url(#leaf)" />
+      <path d="M51 48c-10 15-14 32-11 50 2 11 8 21 16 28" fill="none" stroke="#FDE68A" stroke-width="7" stroke-linecap="round" opacity="0.55" />
+    </g>
+  </g>
+
+  <g fill="#365314" opacity="0.55">
+    <circle cx="443" cy="334" r="5" />
+    <circle cx="465" cy="356" r="3.5" />
+    <circle cx="488" cy="330" r="4" />
+  </g>
+</svg>

@@ -10,12 +10,12 @@ import { Pagination } from "@/components/ui/Pagination";
 import { TableSkeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/context/AuthContext";
 import { useApi, useDebounce, useDocumentTitle } from "@/hooks/useApi";
-import { cn, errorMessage } from "@/lib/utils";
+import { absoluteOfferUrl, cn, errorMessage, money } from "@/lib/utils";
 import { offersService } from "@/services/offers.service";
 import type { Offer } from "@/types";
-import { Plus, Search, Tag, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { AlertTriangle, Plus, Search, Tag, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 const tabs = [
@@ -56,6 +56,7 @@ const confirmCopy = {
 export function OffersPage() {
   useDocumentTitle("Ofertas");
   const { business } = useAuth();
+  const hasSchedule = Boolean(business?.opens_at && business?.closes_at);
   const [searchParams, setSearchParams] = useSearchParams();
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
@@ -65,6 +66,10 @@ export function OffersPage() {
   const [flyerOffer, setFlyerOffer] = useState<Offer | null>(null);
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [discountingId, setDiscountingId] = useState<number | null>(null);
+  const [quickPausingId, setQuickPausingId] = useState<number | null>(null);
+  const discountLockRef = useRef(false);
+  const quickPauseLockRef = useRef(false);
 
   const debouncedSearch = useDebounce(search, 350);
   const query = useApi(
@@ -115,6 +120,58 @@ export function OffersPage() {
     }
   };
 
+  const shareOffer = async (offer: Offer) => {
+    const url = absoluteOfferUrl(offer.public_id);
+    const message = `${offer.title} en ${business?.name ?? "mi comercio"} por ${money(offer.price_cents)}. Aparta aquí: ${url}`;
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title: offer.title, text: message });
+        return;
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener");
+  };
+
+  const discountOne = async (offer: Offer) => {
+    if (business?.is_demo || discountLockRef.current) return;
+    if (offer.stock <= 0 || offer.available_units <= 0) {
+      toast.error("Esta oferta ya no tiene unidades disponibles.");
+      return;
+    }
+    discountLockRef.current = true;
+    setDiscountingId(offer.id);
+    try {
+      await offersService.update(offer.id, { stock: Math.max(0, offer.stock - 1) });
+      toast.success("Descontamos 1 unidad del stock");
+      query.reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      discountLockRef.current = false;
+      setDiscountingId(null);
+    }
+  };
+
+  const quickPause = async (offer: Offer) => {
+    if (business?.is_demo || quickPauseLockRef.current || offer.status !== "active") return;
+    quickPauseLockRef.current = true;
+    setQuickPausingId(offer.id);
+    try {
+      await offersService.updateStatus(offer.id, "paused");
+      toast.success("Oferta pausada", {
+        description: "Detuvimos nuevos apartados. Los QR y códigos ya emitidos siguen válidos.",
+      });
+      query.reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      quickPauseLockRef.current = false;
+      setQuickPausingId(null);
+    }
+  };
+
   const hasFilters = Boolean(debouncedSearch || status);
 
   return (
@@ -129,6 +186,30 @@ export function OffersPage() {
           </Button>
         }
       />
+
+      {!business?.is_demo && !hasSchedule && (
+        <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/25 dark:bg-amber-500/10 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+              <AlertTriangle className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                Define tu horario antes de publicar ofertas
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-amber-800/90 dark:text-amber-200/80">
+                Tus clientes necesitan saber hasta qué hora pueden pasar a recoger. Configura
+                apertura y cierre en Ajustes para habilitar nuevas ofertas.
+              </p>
+            </div>
+          </div>
+          <Link to="/app/ajustes" className="shrink-0">
+            <Button size="sm" variant="outline" className="w-full border-amber-300 dark:border-amber-500/40 sm:w-auto">
+              Configurar horario
+            </Button>
+          </Link>
+        </div>
+      )}
 
       <div className="mt-6 space-y-4">
         <div className="surface p-3">
@@ -199,17 +280,31 @@ export function OffersPage() {
                 offers={query.data.items}
                 onEdit={openEdit}
                 onFlyer={setFlyerOffer}
+                onShare={(offer) => void shareOffer(offer)}
+                onDiscount={(offer) => void discountOne(offer)}
                 onPause={(offer) => setConfirm({ offer, action: "pause" })}
                 onActivate={(offer) => setConfirm({ offer, action: "activate" })}
                 onClose={(offer) => setConfirm({ offer, action: "close" })}
+                onQuickPause={(offer) => void quickPause(offer)}
+                canDiscount={!business?.is_demo}
+                canQuickPause={!business?.is_demo}
+                discountingId={discountingId}
+                quickPausingId={quickPausingId}
               />
               <OffersCards
                 offers={query.data.items}
                 onEdit={openEdit}
                 onFlyer={setFlyerOffer}
+                onShare={(offer) => void shareOffer(offer)}
+                onDiscount={(offer) => void discountOne(offer)}
                 onPause={(offer) => setConfirm({ offer, action: "pause" })}
                 onActivate={(offer) => setConfirm({ offer, action: "activate" })}
                 onClose={(offer) => setConfirm({ offer, action: "close" })}
+                onQuickPause={(offer) => void quickPause(offer)}
+                canDiscount={!business?.is_demo}
+                canQuickPause={!business?.is_demo}
+                discountingId={discountingId}
+                quickPausingId={quickPausingId}
               />
             </div>
             <Pagination

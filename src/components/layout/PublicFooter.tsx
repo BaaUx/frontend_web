@@ -98,6 +98,20 @@ export function PublicFooter() {
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 text-xs text-stone-400 dark:text-stone-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p>© {new Date().getFullYear()} baaUx. Proyecto académico y piloto local.</p>
           <p>Las ofertas y reservas las gestiona cada comercio. Pago y recogida en tienda.</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Link
+              to="/terminos"
+              className="font-medium text-stone-500 transition hover:text-brand-700 dark:text-stone-400 dark:hover:text-brand-400"
+            >
+              Términos de uso
+            </Link>
+            <Link
+              to="/privacidad"
+              className="font-medium text-stone-500 transition hover:text-brand-700 dark:text-stone-400 dark:hover:text-brand-400"
+            >
+              Aviso de privacidad
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

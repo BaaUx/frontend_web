@@ -6,6 +6,12 @@ import { Input } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ReservationStatusBadge } from "@/components/ui/StatusBadge";
 import { useApi, useCountdown, useDocumentTitle } from "@/hooks/useApi";
+import {
+  closedScheduleNotice,
+  formatBusinessHours,
+  getBusinessHoursStatus,
+  RESERVATION_RULES_TEXT,
+} from "@/lib/business-hours";
 import { formatDateTime, mapsLink, money, whatsappLink } from "@/lib/utils";
 import { publicService } from "@/services/public.service";
 import {
@@ -132,6 +138,8 @@ export function ReservationPage() {
   const total = reservation.amount_due_cents ?? Math.max(subtotal - discount, 0);
   const deadline = reservation.expires_at ?? reservation.pickup_at;
   const deadlineCountdown = useCountdown(deadline);
+  const hours = getBusinessHoursStatus(reservation.business.opens_at, reservation.business.closes_at);
+  const schedule = formatBusinessHours(reservation.business.opens_at, reservation.business.closes_at);
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-8 sm:px-6 sm:py-10 lg:py-12">
@@ -164,6 +172,18 @@ export function ReservationPage() {
         </div>
         <ReservationStatusBadge status={reservation.status} />
       </div>
+
+      {hours.hasSchedule && !hours.isOpen && (
+        <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          <Clock3 className="mt-0.5 h-5 w-5 shrink-0" />
+          <div>
+            <p className="text-sm font-semibold">El comercio está cerrado ahora</p>
+            <p className="mt-0.5 text-xs leading-relaxed opacity-90">
+              {closedScheduleNotice(reservation.business.opens_at)}
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="surface mt-6 overflow-hidden">
         {failed ? (
@@ -277,6 +297,14 @@ export function ReservationPage() {
               <dd className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
                 {reservation.business.address ?? reservation.business.colony}
               </dd>
+              {schedule && (
+                <dd className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-stone-500 dark:text-stone-400">
+                  <Clock3 className="h-3.5 w-3.5" /> Horario: {schedule} ·{" "}
+                  <span className={hours.isOpen ? "font-semibold text-brand-700 dark:text-brand-400" : "font-semibold text-amber-700 dark:text-amber-400"}>
+                    {hours.isOpen ? "Abierto ahora" : "Cerrado ahora"}
+                  </span>
+                </dd>
+              )}
             </div>
             <div>
               <dt className="text-[11px] font-semibold uppercase tracking-wide text-stone-400">
@@ -362,10 +390,10 @@ export function ReservationPage() {
         </Link>
       </div>
 
-      <div className="mt-8 flex items-center justify-center gap-2 text-[11px] text-stone-400">
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-2 text-center text-[11px] text-stone-400">
         <Badge variant="muted">Pago en tienda</Badge>
         <span>·</span>
-        <span>Las reservas no confirmadas pueden vencer 2 h después de la hora acordada.</span>
+        <span>{RESERVATION_RULES_TEXT}</span>
       </div>
     </div>
   );

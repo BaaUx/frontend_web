@@ -15,21 +15,32 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-const businessSchema = z.object({
-  name: z.string().min(2, "Escribe el nombre del comercio.").max(140),
-  category: z.string().min(1, "Elige una categoría."),
-  description: z.string().max(600, "Máximo 600 caracteres.").optional(),
-  address: z.string().max(255, "Máximo 255 caracteres.").optional(),
-  colony: z.string().min(2, "Escribe la colonia.").max(120),
-  city: z.string().max(120).optional(),
-  state: z.string().max(120).optional(),
-  phone: z.string().max(30).optional(),
-  whatsapp: z
-    .string()
-    .max(30)
-    .optional()
-    .refine((value) => !value || value.replace(/\D/g, "").length >= 10, "Escribe al menos 10 dígitos."),
-});
+const businessSchema = z
+  .object({
+    name: z.string().min(2, "Escribe el nombre del comercio.").max(140),
+    category: z.string().min(1, "Elige una categoría."),
+    description: z.string().max(600, "Máximo 600 caracteres.").optional(),
+    address: z.string().max(255, "Máximo 255 caracteres.").optional(),
+    colony: z.string().min(2, "Escribe la colonia.").max(120),
+    city: z.string().max(120).optional(),
+    state: z.string().max(120).optional(),
+    phone: z.string().max(30).optional(),
+    whatsapp: z
+      .string()
+      .max(30)
+      .optional()
+      .refine((value) => !value || value.replace(/\D/g, "").length >= 10, "Escribe al menos 10 dígitos."),
+    opens_at: z.string().optional(),
+    closes_at: z.string().optional(),
+  })
+  .refine((values) => Boolean(values.opens_at) === Boolean(values.closes_at), {
+    message: "Define la hora de apertura y cierre juntas.",
+    path: ["closes_at"],
+  })
+  .refine(
+    (values) => !values.opens_at || !values.closes_at || values.closes_at > values.opens_at,
+    { message: "La hora de cierre debe ser posterior a la de apertura.", path: ["closes_at"] },
+  );
 
 type BusinessValues = z.infer<typeof businessSchema>;
 
@@ -55,6 +66,7 @@ export function SettingsPage() {
   const { business, user, updateBusiness, updateUser } = useAuth();
   const [savingBusiness, setSavingBusiness] = useState(false);
   const [savingAccount, setSavingAccount] = useState(false);
+  const canMutate = !business?.is_demo;
 
   const businessForm = useForm<BusinessValues>({ resolver: zodResolver(businessSchema) });
   const accountForm = useForm<AccountValues>({ resolver: zodResolver(accountSchema) });
@@ -71,6 +83,8 @@ export function SettingsPage() {
       state: business.state,
       phone: business.phone ?? "",
       whatsapp: business.whatsapp ?? "",
+      opens_at: business.opens_at ?? "",
+      closes_at: business.closes_at ?? "",
     });
   }, [business, businessForm]);
 
@@ -92,6 +106,8 @@ export function SettingsPage() {
         state: values.state?.trim() || "Yucatán",
         phone: values.phone?.trim() || null,
         whatsapp: values.whatsapp?.replace(/\D/g, "") || null,
+        opens_at: values.opens_at?.trim() || null,
+        closes_at: values.closes_at?.trim() || null,
       });
       toast.success("Datos del comercio actualizados");
     } catch (error) {
@@ -216,8 +232,27 @@ export function SettingsPage() {
                   </Field>
                 </div>
 
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field
+                    label="Hora de apertura"
+                    htmlFor="opens_at"
+                    error={businessForm.formState.errors.opens_at?.message}
+                    hint="Horario local de Mérida."
+                  >
+                    <Input id="opens_at" type="time" disabled={!canMutate} {...businessForm.register("opens_at")} />
+                  </Field>
+                  <Field
+                    label="Hora de cierre"
+                    htmlFor="closes_at"
+                    error={businessForm.formState.errors.closes_at?.message}
+                    hint="Los apartados se limitan a este horario."
+                  >
+                    <Input id="closes_at" type="time" disabled={!canMutate} {...businessForm.register("closes_at")} />
+                  </Field>
+                </div>
+
                 <div className="flex justify-end pt-1">
-                  <Button type="submit" loading={savingBusiness}>
+                  <Button type="submit" loading={savingBusiness} disabled={!canMutate}>
                     Guardar cambios
                   </Button>
                 </div>

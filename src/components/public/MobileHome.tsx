@@ -1,24 +1,12 @@
 import { OfferCard } from "@/components/public/OfferCard";
+import { categoryIcons } from "@/components/public/landing/landing.data";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useApi } from "@/hooks/useApi";
 import { CATEGORIES } from "@/lib/constants";
 import { publicService } from "@/services/public.service";
-import {
-  Apple, ArrowRight, Carrot, ChevronRight, Clock3, Cookie, CupSoda, Milk, Package, ShoppingBasket, Sparkles, Store,
-} from "lucide-react";
+import { ArrowRight, ChevronRight, Clock3, Package, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-
-const categoryIcons: Record<string, typeof Apple> = {
-  Frutas: Apple,
-  Verduras: Carrot,
-  Panadería: Cookie,
-  Lácteos: Milk,
-  Abarrotes: ShoppingBasket,
-  Básicos: Package,
-  Bebidas: CupSoda,
-  Otros: Store,
-};
 
 const banners = [
   {
@@ -151,14 +139,14 @@ export function MobileHome() {
           </Link>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3">
-          <Link to="/ofertas" className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-200/70 transition active:scale-[0.99] dark:bg-stone-900 dark:ring-stone-800">
+          <Link to="/ofertas" className="rounded-2xl border border-stone-200/80 bg-white p-4 shadow-sm transition active:scale-[0.99] dark:border-stone-800 dark:bg-stone-900/80">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400">
               <Clock3 className="h-5 w-5" />
             </span>
             <p className="mt-3 font-display text-sm font-bold text-stone-900 dark:text-white">Por vencer</p>
             <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">Aprovecha hoy</p>
           </Link>
-          <Link to="/ofertas" className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-200/70 transition active:scale-[0.99] dark:bg-stone-900 dark:ring-stone-800">
+          <Link to="/ofertas" className="rounded-2xl border border-stone-200/80 bg-white p-4 shadow-sm transition active:scale-[0.99] dark:border-stone-800 dark:bg-stone-900/80">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-400">
               <Sparkles className="h-5 w-5" />
             </span>
@@ -179,7 +167,7 @@ export function MobileHome() {
         <div className="mt-3 grid grid-cols-2 gap-3">
           {offers.loading
             ? Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="overflow-hidden rounded-3xl bg-white ring-1 ring-stone-200/70 dark:bg-stone-900 dark:ring-stone-800">
+                <div key={i} className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-sm dark:border-stone-800 dark:bg-stone-900/80">
                   <Skeleton className="aspect-[4/3] rounded-none" />
                   <div className="space-y-2 p-3">
                     <Skeleton className="h-3 w-2/3" />

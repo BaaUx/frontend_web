@@ -1,5 +1,5 @@
 import { http } from "@/lib/api";
-import type { Offer, Page } from "@/types";
+import type { Offer, OfferAiDraft, Page } from "@/types";
 
 export interface OfferPayload {
   title: string;
@@ -42,6 +42,13 @@ export const offersService = {
     http.get<Page<Offer>>(`/offers${query({ ...params })}`),
   get: (id: number) => http.get<Offer>(`/offers/${id}`),
   create: (payload: OfferPayload) => http.post<Offer>("/offers", payload),
+  aiDraft: (payload: { prompt?: string; image?: File | null }): Promise<OfferAiDraft> => {
+    const form = new FormData();
+    const prompt = payload.prompt?.trim();
+    if (prompt) form.append("prompt", prompt);
+    if (payload.image) form.append("image", payload.image);
+    return http.post<OfferAiDraft>("/offers/ai-draft", form);
+  },
   update: (id: number, payload: Partial<OfferPayload> & { status?: string }) =>
     http.patch<Offer>(`/offers/${id}`, payload),
   updateStatus: (id: number, status: "active" | "paused" | "closed") =>

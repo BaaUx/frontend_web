@@ -1,10 +1,14 @@
 import { Logo, LogoMark } from "@/components/ui/Logo";
+import { InstallAppButton } from "@/components/pwa/InstallAppButton";
+import { NotificationToggle } from "@/components/pwa/NotificationToggle";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
+import { playNotificationSound, primeNotificationSound } from "@/lib/notification-sound";
 import { cn } from "@/lib/utils";
 import {
   BarChart3,
   Bell,
+  BellRing,
   CalendarCheck,
   ChevronDown,
   ExternalLink,
@@ -23,10 +27,12 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import { PageLoader } from "@/components/ui/PageLoader";
 import { notificationsService } from "@/services/notifications.service";
+import { toast } from "sonner";
 
 interface NavItem { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean }
 
@@ -55,6 +61,7 @@ export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [unreadNotif, setUnreadNotif] = useState(0);
+  const unreadRef = useRef<number | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -63,11 +70,39 @@ export function AppShell() {
   }, [location.pathname]);
 
   useEffect(() => {
-    const load = () => notificationsService.businessUnread().then((r) => setUnreadNotif(r.count)).catch(() => null);
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const { count } = await notificationsService.businessUnread();
+        if (cancelled) return;
+        const previous = unreadRef.current;
+        if (previous !== null && count > previous) {
+          playNotificationSound();
+          toast.success("Nuevo aviso en tu comercio", {
+            description: `Tienes ${count} ${count === 1 ? "notificación sin leer" : "notificaciones sin leer"}.`,
+            icon: <BellRing className="h-4 w-4" />,
+            duration: 7000,
+          });
+        }
+        unreadRef.current = count;
+        setUnreadNotif(count);
+      } catch {
+        // Un error de red transitorio no debe romper el panel; el siguiente ciclo reintenta.
+      }
+    };
+
     void load();
-    const t = window.setInterval(load, 60000);
-    return () => window.clearInterval(t);
-  }, [location.pathname]);
+    const timer = window.setInterval(() => void load(), 15_000);
+    const unlockAudio = () => primeNotificationSound();
+    window.addEventListener("pointerdown", unlockAudio, { once: true });
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("pointerdown", unlockAudio);
+    };
+  }, []);
 
   const handleLogout = () => {
     if (loggingOut) return;
@@ -270,6 +305,17 @@ export function AppShell() {
                     <ExternalLink className="h-4 w-4" /> Mi página pública
                   </Link>
                 )}
+                <div className="my-1 h-px bg-stone-100 dark:bg-stone-800" />
+                <div className="space-y-1 p-1">
+                  <InstallAppButton className="w-full justify-start" variant="ghost" size="sm" />
+                  <NotificationToggle
+                    kind="merchant"
+                    className="w-full justify-start text-[12px]"
+                    variant="ghost"
+                    size="sm"
+                  />
+                </div>
+                <div className="my-1 h-px bg-stone-100 dark:bg-stone-800" />
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -289,7 +335,9 @@ export function AppShell() {
               {business.demo_expires_at && ` La demo vence el ${new Date(business.demo_expires_at).toLocaleDateString()}.`}
             </div>
           )}
-          <Outlet />
+          <Suspense fallback={<PageLoader />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

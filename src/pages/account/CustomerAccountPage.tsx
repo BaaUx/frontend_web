@@ -1,4 +1,4 @@
-﻿import { ProductImage } from "@/components/public/ProductImage";
+import { ProductImage } from "@/components/public/ProductImage";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/Input";
 import { Card, CardContent } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ReservationStatusBadge } from "@/components/ui/StatusBadge";
+import { InstallAppButton } from "@/components/pwa/InstallAppButton";
+import { NotificationToggle } from "@/components/pwa/NotificationToggle";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { favorites } from "@/lib/favorites";
@@ -107,9 +109,9 @@ export function CustomerAccountPage() {
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
         <EmptyState
           icon={UserRound}
-          title="Inicia sesiÃ³n para ver tu cuenta"
-          description="Crea una cuenta gratis para apartar ofertas, ver tus cÃ³digos QR y acumular puntos."
-          action={<Link to="/cliente/login"><Button>Iniciar sesiÃ³n</Button></Link>}
+          title="Inicia sesión para ver tu cuenta"
+          description="Crea una cuenta gratis para apartar ofertas, ver tus códigos QR y acumular puntos."
+          action={<Link to="/cliente/login"><Button>Iniciar sesión</Button></Link>}
         />
       </div>
     );
@@ -166,7 +168,7 @@ export function CustomerAccountPage() {
           </div>
           {reservations.length === 0 ? (
             <div className="surface">
-              <EmptyState icon={ShoppingBag} title="AÃºn no tienes pedidos" description="Explora ofertas de comercios cercanos y aparta con tu cÃ³digo QR." action={<Link to="/ofertas"><Button>Explorar ofertas</Button></Link>} />
+              <EmptyState icon={ShoppingBag} title="Aún no tienes pedidos" description="Explora ofertas de comercios cercanos y aparta con tu código QR." action={<Link to="/ofertas"><Button>Explorar ofertas</Button></Link>} />
             </div>
           ) : (
             <div className="space-y-3">
@@ -184,8 +186,8 @@ export function CustomerAccountPage() {
                             </div>
                             <ReservationStatusBadge status={reservation.status} />
                           </div>
-                          <p className="mt-1 text-sm"><span className="font-semibold">{reservation.quantity}</span> ud. Â· <span className="font-semibold text-brand-700 dark:text-brand-400">{money(reservation.amount_due_cents ?? Math.max((reservation.subtotal_cents ?? reservation.offer.price_cents * reservation.quantity) - (reservation.redeem_discount_cents ?? 0), 0))}</span></p>
-                          <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">{pickupLabel(reservation.pickup_at)} Â· <span className="font-mono font-semibold">{reservation.public_code}</span></p>
+                          <p className="mt-1 text-sm"><span className="font-semibold">{reservation.quantity}</span> ud. · <span className="font-semibold text-brand-700 dark:text-brand-400">{money(reservation.amount_due_cents ?? Math.max((reservation.subtotal_cents ?? reservation.offer.price_cents * reservation.quantity) - (reservation.redeem_discount_cents ?? 0), 0))}</span></p>
+                          <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">{pickupLabel(reservation.pickup_at)} · <span className="font-mono font-semibold">{reservation.public_code}</span></p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-2">
                             {reservation.offer.business_slug && (
                               <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); navigate(`/tienda/${reservation.offer.business_slug}`); }} className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 dark:text-brand-400">
@@ -249,7 +251,7 @@ export function CustomerAccountPage() {
                     <div key={r.id} className="flex min-h-[56px] items-center justify-between gap-3 rounded-2xl bg-stone-50 px-4 py-3 dark:bg-stone-800/60">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{r.name}</p>
-                        <p className="text-xs text-stone-500">{r.points_cost} pts Â· {r.stock} disponibles</p>
+                        <p className="text-xs text-stone-500">{r.points_cost} pts · {r.stock} disponibles</p>
                       </div>
                       <Button size="sm" className="rounded-full" onClick={async () => { try { await loyaltyService.redeem(r.id); toast.success("Recompensa canjeada"); rewards.reload(); points.reload(); } catch (e) { toast.error(errorMessage(e)); } }}>Canjear</Button>
                     </div>
@@ -271,7 +273,7 @@ export function CustomerAccountPage() {
               {favLoading ? (
                 <p className="py-2 text-sm text-stone-500">Cargando favoritos...</p>
               ) : favOffers.length === 0 ? (
-                <EmptyState icon={Heart} title="AÃºn no tienes favoritos" description="Guarda ofertas desde su detalle para verlas aquÃ­." action={<Link to="/ofertas"><Button>Explorar ofertas</Button></Link>} />
+                <EmptyState icon={Heart} title="Aún no tienes favoritos" description="Guarda ofertas desde su detalle para verlas aquí." action={<Link to="/ofertas"><Button>Explorar ofertas</Button></Link>} />
               ) : (
                 <div className="space-y-2">
                   {favOffers.map((o) => {
@@ -280,8 +282,8 @@ export function CustomerAccountPage() {
                     <div key={o.public_id} className={cn("flex items-center gap-3 rounded-2xl bg-stone-50 p-3 dark:bg-stone-800/60", expired && "opacity-80")}>
                       <Link to={`/ofertas/${o.public_id}`} className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-stone-900 dark:text-white">{o.title}</p>
-                        <p className="text-xs text-stone-500">{o.business?.name ?? "Comercio"} Â· {money(o.price_cents)}</p>
-                        {expired && <p className="mt-0.5 text-xs font-medium text-rose-600 dark:text-rose-400">VenciÃ³ la oferta</p>}
+                        <p className="text-xs text-stone-500">{o.business?.name ?? "Comercio"} · {money(o.price_cents)}</p>
+                        {expired && <p className="mt-0.5 text-xs font-medium text-rose-600 dark:text-rose-400">Venció la oferta</p>}
                       </Link>
                       <button type="button" onClick={() => favorites.remove(o.public_id)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10" aria-label="Quitar de favoritos">
                         <Heart className="h-5 w-5 fill-rose-500" />
@@ -299,11 +301,11 @@ export function CustomerAccountPage() {
       {tab === "faq" && (
         <div className="mt-2 space-y-3 sm:mt-6">
           {[
-            { q: "Â¿CÃ³mo aparto una oferta?", a: "Abre una oferta, elige cantidad y hora de recogida dentro del mismo dÃ­a, y confirma. RecibirÃ¡s un cÃ³digo QR para mostrar en el comercio." },
-            { q: "Â¿CuÃ¡ndo pago?", a: "El pago se realiza al recoger en el comercio. En baaUx solo apartas la oferta; el comercio confirma la entrega." },
-            { q: "Â¿Puedo cancelar una reserva?", a: "SÃ­, mientras no haya sido recogida. Si no recoges a tiempo, la reserva puede expirar y las unidades se liberan." },
-            { q: "Â¿CÃ³mo funcionan los puntos?", a: "Algunos comercios otorgan puntos al completar una recogida. Puedes verlos y canjear recompensas en Puntos y recompensas." },
-            { q: "Â¿QuÃ© pasa si la oferta ya no estÃ¡ disponible?", a: "Si otro cliente tomÃ³ las Ãºltimas unidades, verÃ¡s que la oferta estÃ¡ apartada. Puedes explorar otras opciones cercanas." },
+            { q: "¿Cómo aparto una oferta?", a: "Abre una oferta, elige cantidad y hora de recogida dentro del mismo día, y confirma. Recibirás un código QR para mostrar en el comercio." },
+            { q: "¿Cuándo pago?", a: "El pago se realiza al recoger en el comercio. En baaUx solo apartas la oferta; el comercio confirma la entrega." },
+            { q: "¿Puedo cancelar una reserva?", a: "Sí, mientras no haya sido recogida. Si no recoges a tiempo, la reserva puede expirar y las unidades se liberan." },
+            { q: "¿Cómo funcionan los puntos?", a: "Algunos comercios otorgan puntos al completar una recogida. Puedes verlos y canjear recompensas en Puntos y recompensas." },
+            { q: "¿Qué pasa si la oferta ya no está disponible?", a: "Si otro cliente tomó las últimas unidades, verás que la oferta está apartada. Puedes explorar otras opciones cercanas." },
           ].map((item) => (
             <details key={item.q} className="group rounded-3xl bg-white shadow-sm ring-1 ring-stone-200/70 dark:bg-stone-900 dark:ring-stone-800">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 text-sm font-medium text-stone-900 dark:text-white sm:px-5">
@@ -314,7 +316,7 @@ export function CustomerAccountPage() {
             </details>
           ))}
           <a href="mailto:hola@baaux.app" className="flex min-h-[56px] items-center justify-center gap-2 rounded-3xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-400">
-            <Headphones className="h-4 w-4" /> Â¿Necesitas mÃ¡s ayuda? Contacta soporte
+            <Headphones className="h-4 w-4" /> ¿Necesitas más ayuda? Contacta soporte
           </a>
         </div>
       )}
@@ -381,10 +383,26 @@ export function CustomerAccountPage() {
             </button>
           </section>
 
-          {/* MÃ¡s opciones */}
+          {/* Aplicación */}
           <section className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-stone-200/70 dark:bg-stone-900 dark:ring-stone-800">
             <div className="px-4 pb-2 pt-4 sm:px-5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-400">MÃ¡s opciones</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-400">Aplicación</p>
+            </div>
+            <div className="px-4 pb-4 sm:px-5">
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                Instala baaUx y activa notificaciones para tus apartados, puntos y recordatorios de recogida.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <InstallAppButton />
+                <NotificationToggle kind="customer" />
+              </div>
+            </div>
+          </section>
+
+          {/* Más opciones */}
+          <section className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-stone-200/70 dark:bg-stone-900 dark:ring-stone-800">
+            <div className="px-4 pb-2 pt-4 sm:px-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-400">Más opciones</p>
             </div>
             <div className="divide-y divide-stone-100 dark:divide-stone-800">
               <button type="button" onClick={() => setSearchParams({ tab: 'puntos' })} className="flex min-h-[56px] w-full items-center gap-4 px-4 py-3 text-left transition hover:bg-stone-50 active:bg-stone-100 dark:hover:bg-stone-800/40 sm:px-5">
@@ -404,17 +422,17 @@ export function CustomerAccountPage() {
               </button>
               <button type="button" onClick={() => setSearchParams({ tab: 'faq' })} className="flex min-h-[56px] w-full items-center gap-4 px-4 py-3 text-left transition hover:bg-stone-50 active:bg-stone-100 dark:hover:bg-stone-800/40 sm:px-5">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-200"><HelpCircle className="h-5 w-5" /></span>
-                <div className="flex-1 min-w-0"><p className="text-sm font-medium text-stone-900 dark:text-white">Preguntas frecuentes</p><p className="text-xs text-stone-500 dark:text-stone-400">Respuestas rÃ¡pidas sobre la app</p></div>
+                <div className="flex-1 min-w-0"><p className="text-sm font-medium text-stone-900 dark:text-white">Preguntas frecuentes</p><p className="text-xs text-stone-500 dark:text-stone-400">Respuestas rápidas sobre la app</p></div>
                 <ChevronRight className="h-5 w-5 text-stone-300" />
               </button>
               <Link to="/quienes-somos" className="flex min-h-[56px] w-full items-center gap-4 px-4 py-3 transition hover:bg-stone-50 active:bg-stone-100 dark:hover:bg-stone-800/40 sm:px-5">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-200"><Info className="h-5 w-5" /></span>
-                <div className="flex-1 min-w-0"><p className="text-sm font-medium text-stone-900 dark:text-white">Acerca de</p><p className="text-xs text-stone-500 dark:text-stone-400">Conoce baaUx y nuestra misiÃ³n</p></div>
+                <div className="flex-1 min-w-0"><p className="text-sm font-medium text-stone-900 dark:text-white">Acerca de</p><p className="text-xs text-stone-500 dark:text-stone-400">Conoce baaUx y nuestra misión</p></div>
                 <ChevronRight className="h-5 w-5 text-stone-300" />
               </Link>
               <a href="mailto:hola@baaux.app" className="flex min-h-[56px] w-full items-center gap-4 px-4 py-3 transition hover:bg-stone-50 active:bg-stone-100 dark:hover:bg-stone-800/40 sm:px-5">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-200"><Headphones className="h-5 w-5" /></span>
-                <div className="flex-1 min-w-0"><p className="text-sm font-medium text-stone-900 dark:text-white">Soporte</p><p className="text-xs text-stone-500 dark:text-stone-400">EscrÃ­benos a hola@baaux.app</p></div>
+                <div className="flex-1 min-w-0"><p className="text-sm font-medium text-stone-900 dark:text-white">Soporte</p><p className="text-xs text-stone-500 dark:text-stone-400">Escríbenos a hola@baaux.app</p></div>
                 <ChevronRight className="h-5 w-5 text-stone-300" />
               </a>
             </div>
@@ -423,7 +441,7 @@ export function CustomerAccountPage() {
           <section className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-stone-200/70 dark:bg-stone-900 dark:ring-stone-800">
             <button type="button" onClick={handleLogout} className="flex min-h-[56px] w-full items-center gap-4 px-4 py-3 text-left transition hover:bg-rose-50 active:bg-rose-100 dark:hover:bg-rose-500/10 sm:px-5">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"><LogOut className="h-5 w-5" /></span>
-              <div className="flex-1 min-w-0"><p className="text-sm font-medium text-rose-600 dark:text-rose-400">Cerrar sesiÃ³n</p><p className="text-xs text-stone-500 dark:text-stone-400">Salir de tu cuenta en este dispositivo</p></div>
+              <div className="flex-1 min-w-0"><p className="text-sm font-medium text-rose-600 dark:text-rose-400">Cerrar sesión</p><p className="text-xs text-stone-500 dark:text-stone-400">Salir de tu cuenta en este dispositivo</p></div>
             </button>
           </section>
         </div>
@@ -464,7 +482,7 @@ export function CustomerAccountPage() {
             </div>
             <form onSubmit={handleSave} className="mt-4 space-y-4">
               <Field label="Nombre completo" htmlFor="edit-name"><Input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-              <Field label="TelÃ©fono" htmlFor="edit-phone"><Input id="edit-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="9991234567" /></Field>
+              <Field label="Teléfono" htmlFor="edit-phone"><Input id="edit-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="9991234567" /></Field>
               <div className="flex gap-2 pt-1">
                 <Button type="button" variant="outline" className="flex-1 rounded-full" onClick={() => setEditing(false)}>Cancelar</Button>
                 <Button type="submit" loading={saving} className="flex-1 rounded-full">Guardar</Button>

@@ -8,6 +8,12 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { OfferStatusBadge } from "@/components/ui/StatusBadge";
 import { useApi, useCountdown, useDocumentTitle } from "@/hooks/useApi";
 import {
+  closedScheduleNotice,
+  formatBusinessHours,
+  getBusinessHoursStatus,
+  RESERVATION_RULES_TEXT,
+} from "@/lib/business-hours";
+import {
   absoluteOfferUrl,
   cn,
   discount,
@@ -96,6 +102,8 @@ export function OfferDetailPage() {
   const off = discount(offer.price_cents, offer.original_price_cents);
   const shareUrl = absoluteOfferUrl(offer.public_id);
   const isLow = offer.available_units > 0 && offer.available_units <= 3;
+  const hours = getBusinessHoursStatus(offer.business.opens_at, offer.business.closes_at);
+  const schedule = formatBusinessHours(offer.business.opens_at, offer.business.closes_at);
 
   const share = async () => {
     try {
@@ -270,6 +278,14 @@ export function OfferDetailPage() {
                   <p className="text-xs text-stone-500 dark:text-stone-400">
                     {offer.business.address ?? "Dirección en tienda"} · {offer.business.colony}
                   </p>
+                  {schedule && (
+                    <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-stone-500 dark:text-stone-400">
+                      <Clock3 className="h-3.5 w-3.5" /> Horario: {schedule}
+                      <span className={cn("font-semibold", hours.isOpen ? "text-brand-700 dark:text-brand-400" : "text-amber-700 dark:text-amber-400")}>
+                        · {hours.isOpen ? "Abierto ahora" : "Cerrado ahora"}
+                      </span>
+                    </p>
+                  )}
                   <Link
                     to={`/tienda/${offer.business.slug}`}
                     className="mt-1 inline-flex text-xs font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-400"
@@ -325,6 +341,16 @@ export function OfferDetailPage() {
         </div>
 
         <div className="px-4 sm:px-0 lg:sticky lg:top-24">
+          {hours.hasSchedule && !hours.isOpen && (
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <p className="flex items-center gap-2 font-semibold">
+                <Clock3 className="h-4 w-4" /> Comercio cerrado ahora
+              </p>
+              <p className="mt-1 text-[13px] leading-relaxed opacity-90">
+                {closedScheduleNotice(offer.business.opens_at)}
+              </p>
+            </div>
+          )}
           <ReservationForm offer={offer} />
           <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-stone-200 bg-white p-4 text-[11px] leading-relaxed text-stone-500 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-400">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" />
@@ -332,6 +358,12 @@ export function OfferDetailPage() {
               <span className="font-semibold text-stone-700 dark:text-stone-200">Reserva protegida.</span>{" "}
               La solicitud no es una venta confirmada hasta que el comercio la acepta. Puedes
               consultar el estado con tu código en cualquier momento.
+            </p>
+          </div>
+          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50/60 p-4 text-[11px] leading-relaxed text-brand-900 dark:border-brand-800 dark:bg-brand-500/10 dark:text-brand-200">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>
+              <span className="font-semibold">Topes del apartado:</span> {RESERVATION_RULES_TEXT}
             </p>
           </div>
         </div>

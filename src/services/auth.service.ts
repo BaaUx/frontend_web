@@ -49,6 +49,8 @@ export type BusinessPayload = Partial<
     | "phone"
     | "whatsapp"
     | "logo_url"
+    | "opens_at"
+    | "closes_at"
   >
 >;
 

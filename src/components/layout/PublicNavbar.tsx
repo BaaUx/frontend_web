@@ -3,7 +3,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { cn } from "@/lib/utils";
-import { ArrowRight, Award, Bell, LogOut, Moon, Sun, UserRound } from "lucide-react";
+import { ArrowRight, Award, Bell, LogOut, Moon, Store, Sun, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
@@ -121,6 +121,7 @@ export function PublicNavbar() {
   }, [isLanding, isCustomer, location.pathname]);
 
   const isLinkActive = (link: NavLink) => link.id === activeId;
+  const isCommerceActive = location.pathname.startsWith("/comercios");
 
   const handleNavClick = (link: NavLink) => {
     if (link.hash && location.pathname === (isBusinessContext ? "/comercios" : "/")) {
@@ -165,6 +166,22 @@ export function PublicNavbar() {
                 </Link>
               );
             })}
+
+            <span aria-hidden="true" className="mx-1 h-4 w-px bg-stone-200 dark:bg-stone-800" />
+
+            <Link
+              to="/comercios"
+              aria-current={isCommerceActive ? "page" : undefined}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                isCommerceActive
+                  ? "border-brand-300 bg-brand-100 text-brand-900 ring-1 ring-brand-300/70 dark:border-brand-500/40 dark:bg-brand-500/20 dark:text-brand-200 dark:ring-brand-500/30"
+                  : "border-brand-200/90 bg-brand-50/70 text-brand-800 hover:border-brand-300 hover:bg-brand-100/80 dark:border-brand-500/25 dark:bg-brand-500/10 dark:text-brand-300 dark:hover:border-brand-500/40 dark:hover:bg-brand-500/20",
+              )}
+            >
+              <Store className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+              Negocios
+            </Link>
           </nav>
 
           <div className="flex items-center gap-1.5">
@@ -222,6 +239,13 @@ export function PublicNavbar() {
               <Logo />
             </Link>
             <div className="flex items-center gap-0.5">
+              <Link
+                to="/comercios"
+                className="mr-0.5 inline-flex h-9 items-center gap-1 rounded-full border border-stone-200 px-2.5 text-xs font-semibold text-stone-700 transition hover:border-brand-200 hover:text-brand-700 dark:border-stone-700 dark:text-stone-200 dark:hover:border-brand-800 dark:hover:text-brand-400"
+              >
+                <Store className="h-3.5 w-3.5" />
+                Negocios
+              </Link>
               <Link
                 to="/mi-cuenta?tab=puntos"
                 className="flex h-12 w-12 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-100 active:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800"

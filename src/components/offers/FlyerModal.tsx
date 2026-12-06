@@ -11,7 +11,7 @@ import type { Business, Offer } from "@/types";
 import { toPng } from "html-to-image";
 import { Copy, Download, MessageCircle, Printer, QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 interface FlyerModalProps {
@@ -23,6 +23,7 @@ interface FlyerModalProps {
 
 export function FlyerModal({ open, offer, business, onClose }: FlyerModalProps) {
   const flyerRef = useRef<HTMLDivElement>(null);
+  const [sharing, setSharing] = useState(false);
   const url = offer ? absoluteOfferUrl(offer.public_id) : "";
   const discount =
     offer && offer.original_price_cents > offer.price_cents
@@ -46,6 +47,38 @@ export function FlyerModal({ open, offer, business, onClose }: FlyerModalProps) 
       toast.success("Flyer descargado");
     } catch {
       toast.error("No pudimos generar la imagen. Intenta de nuevo.");
+    }
+  };
+
+  const shareWhatsApp = async () => {
+    if (!flyerRef.current || !offer || sharing) return;
+    setSharing(true);
+    try {
+      const dataUrl = await toPng(flyerRef.current, { pixelRatio: 2, backgroundColor: "#ffffff" });
+      const blob = await (await fetch(dataUrl)).blob();
+      const fileName = `baaux-${offer.public_id}.png`;
+      const file = new File([blob], fileName, { type: "image/png" });
+
+      if (typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], text: shareText, title: offer.title });
+          toast.success("Flyer compartido");
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+        }
+      }
+
+      const link = document.createElement("a");
+      link.download = fileName;
+      link.href = dataUrl;
+      link.click();
+      window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, "_blank", "noopener");
+      toast.success("Flyer descargado. Adjúntalo en WhatsApp.");
+    } catch {
+      toast.error("No pudimos compartir el flyer. Intenta de nuevo.");
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -82,17 +115,8 @@ export function FlyerModal({ open, offer, business, onClose }: FlyerModalProps) 
           <Button variant="outline" onClick={download} className="gap-2">
             <Download className="h-4 w-4" /> Descargar PNG
           </Button>
-          <Button
-            onClick={() => {
-              window.open(
-                `https://wa.me/?text=${encodeURIComponent(shareText)}`,
-                "_blank",
-                "noopener",
-              );
-            }}
-            className="gap-2"
-          >
-            <MessageCircle className="h-4 w-4" /> Compartir
+          <Button onClick={shareWhatsApp} loading={sharing} className="gap-2">
+            <MessageCircle className="h-4 w-4" /> Compartir por WhatsApp
           </Button>
         </>
       }

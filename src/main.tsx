@@ -20,6 +20,19 @@ function ToastHost() {
   );
 }
 
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  void navigator.serviceWorker.register("/sw.js").catch(() => null);
+}
+
+if ("serviceWorker" in navigator) {
+  if (document.readyState === "complete") {
+    registerServiceWorker();
+  } else {
+    window.addEventListener("load", registerServiceWorker, { once: true });
+  }
+}
+
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider>
     <AuthProvider>
