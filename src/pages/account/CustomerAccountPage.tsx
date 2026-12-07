@@ -69,7 +69,7 @@ export function CustomerAccountPage() {
       if (ids.length === 0) { setFavOffers([]); return; }
       setFavLoading(true);
       try {
-        const results = await Promise.all(ids.map(async (id) => { try { return await publicService.offer(id, false); } catch { return null; } }));
+        const results = await Promise.all(ids.map(async (id) => { try { return await publicService.offer(id, { track: false }); } catch { return null; } }));
         const now = Date.now();
         const kept: OfferPublic[] = [];
         for (const o of results) {

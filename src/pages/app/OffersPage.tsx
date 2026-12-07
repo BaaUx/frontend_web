@@ -77,6 +77,48 @@ export function OffersPage() {
     [status, debouncedSearch, page],
   );
 
+  // El dashboard enlaza aquí con `?oferta=<id>` para abrir el detalle interno
+  // sin mandar al comerciante al storefront público (donde una oferta vencida
+  // o agotada respondería “ya no está disponible”).
+  const focusOfferId = searchParams.get("oferta");
+  const focusHandledRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusOfferId || focusHandledRef.current === focusOfferId) return;
+    focusHandledRef.current = focusOfferId;
+
+    const clearFocusParam = () => {
+      const next = new URLSearchParams(searchParams);
+      next.delete("oferta");
+      setSearchParams(next, { replace: true });
+    };
+
+    const local = query.data?.items.find(
+      (offer) => String(offer.id) === focusOfferId || offer.public_id === focusOfferId,
+    );
+    if (local) {
+      setEditing(local);
+      setFormOpen(true);
+      clearFocusParam();
+      return;
+    }
+
+    const numericId = Number(focusOfferId);
+    if (!Number.isInteger(numericId) || numericId <= 0) {
+      toast.error("No pudimos identificar la oferta solicitada.");
+      clearFocusParam();
+      return;
+    }
+
+    offersService
+      .get(numericId)
+      .then((offer) => {
+        setEditing(offer);
+        setFormOpen(true);
+      })
+      .catch((error) => toast.error(errorMessage(error)))
+      .finally(clearFocusParam);
+  }, [focusOfferId, query.data, searchParams, setSearchParams]);
+
   useEffect(() => {
     if (searchParams.get("nueva") === "1") {
       if (!business?.is_demo) {

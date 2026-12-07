@@ -17,6 +17,13 @@ export interface PublicOfferParams {
   page_size?: number;
 }
 
+export interface PublicOfferOptions {
+  /** `false` evita registrar la visita (favoritos, comprobaciones internas). */
+  track?: boolean;
+  /** Fuerza el catálogo demo aunque `VITE_DEMO_MODE` esté en `false`. */
+  demo?: boolean;
+}
+
 function query(params: Record<string, string | number | boolean | undefined>): string {
   const search = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
@@ -39,11 +46,11 @@ export const publicService = {
     trial_days: number; demo_enabled: boolean; is_available: boolean;
     title: string; description: string | null; terms: string | null;
   }>("/public/commercial"),
-  offer: (publicId: string, track = true) =>
+  offer: (publicId: string, options: PublicOfferOptions = {}) =>
     http.get<OfferPublic>(
       `/public/offers/${publicId}${query({
-        track: track ? undefined : false,
-        demo: IS_DEMO_MODE,
+        track: options.track === false ? false : undefined,
+        demo: options.demo ?? IS_DEMO_MODE,
       })}`,
     ),
   reserve: (publicId: string, payload: PublicReservationPayload) =>

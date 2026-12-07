@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   Circle,
   Eye,
+  ExternalLink,
   ListChecks,
   Package,
   Plus,
@@ -297,34 +298,48 @@ export function DashboardPage() {
               </p>
             ) : (
               data.top_offers.map((offer) => (
-                <Link
+                <div
                   key={offer.id}
-                  to={`/ofertas/${offer.public_id}`}
-                  target="_blank"
-                  className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-stone-50 dark:hover:bg-stone-800/60"
+                  className="rounded-xl p-2 transition hover:bg-stone-50 dark:hover:bg-stone-800/60"
                 >
-                  <ProductImage
-                    src={offer.image_url}
-                    alt={offer.title}
-                    className="h-11 w-11 shrink-0 rounded-lg"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium text-stone-800 dark:text-stone-100">
-                      {offer.title}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
-                      {offer.views} visitas · {offer.reservations} reservas · {offer.picked_up} recogidas
-                    </p>
+                  <Link
+                    to={`/app/ofertas?oferta=${encodeURIComponent(String(offer.id))}`}
+                    className="flex items-center gap-3"
+                  >
+                    <ProductImage
+                      src={offer.image_url}
+                      alt={offer.title}
+                      className="h-11 w-11 shrink-0 rounded-lg"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-medium text-stone-800 dark:text-stone-100">
+                        {offer.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
+                        {offer.views} visitas · {offer.reservations} reservas · {offer.picked_up}{" "}
+                        recogidas
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-[13px] font-semibold text-stone-800 dark:text-stone-100">
+                        {money(offer.revenue_cents)}
+                      </p>
+                      <p className="text-[10px] text-stone-400 dark:text-stone-500">
+                        {offer.available_units} disp.
+                      </p>
+                    </div>
+                  </Link>
+                  <div className="mt-0.5 flex justify-end">
+                    <Link
+                      to={`/ofertas/${offer.public_id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] font-medium text-stone-500 transition hover:text-brand-700 dark:text-stone-400 dark:hover:text-brand-400"
+                    >
+                      <ExternalLink className="h-3 w-3" /> Ver en tienda
+                    </Link>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-[13px] font-semibold text-stone-800 dark:text-stone-100">
-                      {money(offer.revenue_cents)}
-                    </p>
-                    <p className="text-[10px] text-stone-400 dark:text-stone-500">
-                      {offer.available_units} disp.
-                    </p>
-                  </div>
-                </Link>
+                </div>
               ))
             )}
           </CardContent>

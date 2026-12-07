@@ -6,12 +6,14 @@ import { LogoMark } from "@/components/ui/Logo";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SmartOfferImage } from "@/components/ui/SmartOfferImage";
 import { OfferStatusBadge } from "@/components/ui/StatusBadge";
+import { useAuth } from "@/context/AuthContext";
 import { useApi, useCountdown, useDocumentTitle } from "@/hooks/useApi";
 import {
   closedScheduleNotice,
   formatBusinessHours,
   getBusinessHoursStatus,
 } from "@/lib/business-hours";
+import { IS_DEMO_MODE } from "@/lib/demo-mode";
 import {
   absoluteOfferUrl,
   cn,
@@ -45,7 +47,11 @@ import { toast } from "sonner";
 
 export function OfferDetailPage() {
   const { publicId = "" } = useParams();
-  const offerQuery = useApi(() => publicService.offer(publicId), [publicId]);
+  const { business } = useAuth();
+  const offerQuery = useApi(
+    () => publicService.offer(publicId, { demo: IS_DEMO_MODE || Boolean(business?.is_demo) }),
+    [publicId, business?.is_demo],
+  );
   const [fav, setFav] = useState(false);
   const [zoom, setZoom] = useState(false);
   useEffect(() => {
@@ -100,14 +106,22 @@ export function OfferDetailPage() {
         <EmptyState
           icon={PackageX}
           title="Esta oferta ya no está disponible"
-          description={
-            offerQuery.error ??
-            "El comercio la pausó, venció o la cerró. Puedes explorar otras ofertas activas."
-          }
+          description="Es posible que ya se haya agotado o haya llegado a su hora de cierre."
           action={
-            <Link to="/ofertas">
-              <Button variant="outline">Explorar ofertas</Button>
-            </Link>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Link to="/ofertas">
+                <Button variant="outline" className="w-full sm:w-auto">
+                  Explorar ofertas
+                </Button>
+              </Link>
+              {business && (
+                <Link to="/app/ofertas">
+                  <Button className="w-full gap-1.5 sm:w-auto">
+                    <Store className="h-4 w-4" /> Volver a mi panel
+                  </Button>
+                </Link>
+              )}
+            </div>
           }
         />
       </div>
