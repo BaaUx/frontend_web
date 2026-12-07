@@ -40,32 +40,49 @@ export function discount(price: number, original: number): number {
   return Math.round(((original - price) / original) * 100);
 }
 
-export function formatDate(value: string | Date, pattern = "d MMM yyyy"): string {
-  return format(new Date(value), pattern, { locale: es });
+const FALLBACK = "—";
+
+function toValidDate(value: string | Date | null | undefined): Date | null {
+  if (value === null || value === undefined || value === "") return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function formatDateTime(value: string | Date): string {
-  return format(new Date(value), "d MMM · HH:mm", { locale: es });
+export function formatDate(
+  value: string | Date | null | undefined,
+  pattern = "d MMM yyyy",
+): string {
+  const date = toValidDate(value);
+  return date ? format(date, pattern, { locale: es }) : FALLBACK;
 }
 
-export function formatTime(value: string | Date): string {
-  return format(new Date(value), "HH:mm", { locale: es });
+export function formatDateTime(value: string | Date | null | undefined): string {
+  const date = toValidDate(value);
+  return date ? format(date, "d MMM · HH:mm", { locale: es }) : FALLBACK;
 }
 
-export function relativeTime(value: string | Date): string {
-  return formatDistanceToNowStrict(new Date(value), { addSuffix: true, locale: es });
+export function formatTime(value: string | Date | null | undefined): string {
+  const date = toValidDate(value);
+  return date ? format(date, "HH:mm", { locale: es }) : FALLBACK;
 }
 
-export function pickupLabel(value: string): string {
-  const date = new Date(value);
+export function relativeTime(value: string | Date | null | undefined): string {
+  const date = toValidDate(value);
+  return date ? formatDistanceToNowStrict(date, { addSuffix: true, locale: es }) : FALLBACK;
+}
+
+export function pickupLabel(value: string | null | undefined): string {
+  const date = toValidDate(value);
+  if (!date) return FALLBACK;
   const time = format(date, "HH:mm");
   if (isToday(date)) return `Hoy · ${time}`;
   if (isTomorrow(date)) return `Mañana · ${time}`;
   return `${format(date, "EEE d MMM", { locale: es })} · ${time}`;
 }
 
-export function expiryLabel(value: string): string {
-  const date = new Date(value);
+export function expiryLabel(value: string | null | undefined): string {
+  const date = toValidDate(value);
+  if (!date) return FALLBACK;
   if (date.getTime() <= Date.now()) return "Vencida";
   const hours = (date.getTime() - Date.now()) / 3_600_000;
   if (hours < 1) return `Vence en ${Math.max(1, Math.round(hours * 60))} min`;

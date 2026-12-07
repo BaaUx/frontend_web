@@ -3,6 +3,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { CustomerAuthProvider } from "@/context/CustomerAuthContext";
 import { SuperAdminProvider } from "@/context/SuperAdminContext";
 import { ThemeProvider, useTheme } from "@/context/ThemeContext";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import "@/index.css";
 import { createRoot } from "react-dom/client";
 import { Toaster } from "sonner";
@@ -38,7 +39,9 @@ createRoot(document.getElementById("root")!).render(
     <AuthProvider>
       <CustomerAuthProvider>
       <SuperAdminProvider>
-        <App />
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
         <ToastHost />
       </SuperAdminProvider>
       </CustomerAuthProvider>

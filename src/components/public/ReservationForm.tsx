@@ -2,7 +2,7 @@ import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
 import { useCountdown } from "@/hooks/useApi";
-import { RESERVATION_RULES, RESERVATION_RULES_TEXT } from "@/lib/business-hours";
+import { RESERVATION_RULES, reservationLimitsText } from "@/lib/business-hours";
 import { errorMessage, money, whatsappLink } from "@/lib/utils";
 import { publicService } from "@/services/public.service";
 import { loyaltyService } from "@/services/loyalty.service";
@@ -10,7 +10,7 @@ import type { OfferPublic } from "@/types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { QRCodeSVG } from "qrcode.react";
-import { CheckCircle2, Clock3, Copy, MessageCircle, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Clock3, Copy, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
@@ -194,7 +194,7 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
         <h3 className="font-display text-lg font-semibold">Aparta tu oferta</h3>
         <span className="text-xs font-medium text-amber-600 dark:text-amber-400">{countdown.label}</span>
       </div>
-      <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">Apartado inmediato. Pagas al recoger en tienda y tienes <span className="font-semibold">{RESERVATION_RULES.pickupToleranceMinutes} min</span> de tolerancia.</p>
+      <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">Apartado inmediato. Pagas al recoger en tienda.</p>
 
       <div className="mt-4 space-y-3.5">
         <Field label="Nombre completo" htmlFor="customer_name" error={errors.customer_name?.message} required>
@@ -211,7 +211,7 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
             <input id="quantity" type="number" min={1} max={maxQuantity} inputMode="numeric" className="h-full w-full min-w-0 bg-transparent text-center text-sm font-semibold text-stone-900 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none dark:text-stone-100" {...register("quantity", { valueAsNumber: true })} />
             <button type="button" className="h-full px-3 text-lg text-stone-500 transition hover:text-stone-900 disabled:opacity-40 dark:hover:text-white" onClick={() => setValue("quantity", Math.min(maxQuantity, Number(quantity || 1) + 1), { shouldValidate: true })} disabled={Number(quantity || 1) >= maxQuantity} aria-label="Agregar una unidad">+</button>
           </div>
-          <p className="mt-1 text-[11px] text-stone-400">Máx. {maxQuantity} por apartado · {RESERVATION_RULES_TEXT}</p>
+          <p className="mt-1 text-[11px] text-stone-400">{reservationLimitsText(maxQuantity)}</p>
         </Field>
 
         <Field label="Nota para el comercio" htmlFor="notes" error={errors.notes?.message}>
@@ -241,10 +241,6 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
         )}
 
         {serverError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{serverError}</p>}
-
-        <div className="rounded-xl bg-stone-50 p-3 text-[11px] leading-relaxed text-stone-500 dark:bg-stone-800/60 dark:text-stone-400">
-          <p className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-400" />Al apartar, la unidad se reserva de inmediato. Respeta los {RESERVATION_RULES.pickupToleranceMinutes} min de tolerancia para recoger; después, el apartado puede vencer.</p>
-        </div>
 
         <Button type="submit" className="w-full" size="lg" loading={submitting} disabled={atActiveLimit}>Apartar ahora · {money(offer.price_cents)} c/u</Button>
         <p className="text-center text-[11px] text-stone-400 dark:text-stone-500">Quedan {offer.available_units} unidades disponibles</p>

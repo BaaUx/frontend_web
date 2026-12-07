@@ -1,4 +1,5 @@
 import { http } from "@/lib/api";
+import { IS_DEMO_MODE } from "@/lib/demo-mode";
 import type {
   OfferPublic,
   Page,
@@ -16,7 +17,7 @@ export interface PublicOfferParams {
   page_size?: number;
 }
 
-function query(params: Record<string, string | number | undefined>): string {
+function query(params: Record<string, string | number | boolean | undefined>): string {
   const search = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== "" && value !== null) search.set(key, String(value));
@@ -27,8 +28,11 @@ function query(params: Record<string, string | number | undefined>): string {
 
 export const publicService = {
   offers: (params: PublicOfferParams = {}) =>
-    http.get<Page<OfferPublic>>(`/public/offers${query({ ...params })}`),
-  colonies: () => http.get<string[]>("/public/offers/colonies"),
+    http.get<Page<OfferPublic>>(
+      `/public/offers${query({ ...params, demo: IS_DEMO_MODE })}`,
+    ),
+  colonies: () =>
+    http.get<string[]>(`/public/offers/colonies${query({ demo: IS_DEMO_MODE })}`),
   commercial: () => http.get<{
     monthly_price_cents: number; annual_price_cents: number;
     extra_branch_monthly_cents: number; extra_branch_annual_cents: number;
@@ -36,11 +40,18 @@ export const publicService = {
     title: string; description: string | null; terms: string | null;
   }>("/public/commercial"),
   offer: (publicId: string, track = true) =>
-    http.get<OfferPublic>(`/public/offers/${publicId}${track ? "" : "?track=false"}`),
+    http.get<OfferPublic>(
+      `/public/offers/${publicId}${query({
+        track: track ? undefined : false,
+        demo: IS_DEMO_MODE,
+      })}`,
+    ),
   reserve: (publicId: string, payload: PublicReservationPayload) =>
     http.post<Reservation>(`/public/offers/${publicId}/reservations`, payload),
   reservation: (code: string) =>
     http.get<PublicReservation>(`/public/reservations/${encodeURIComponent(code)}`),
   business: (slug: string, page = 1) =>
-    http.get<PublicBusinessPage>(`/public/businesses/${slug}?page=${page}`),
+    http.get<PublicBusinessPage>(
+      `/public/businesses/${slug}${query({ page, demo: IS_DEMO_MODE })}`,
+    ),
 };

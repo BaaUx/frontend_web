@@ -1,17 +1,16 @@
-import { ProductImage } from "@/components/public/ProductImage";
 import { ReservationForm } from "@/components/public/ReservationForm";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LogoMark } from "@/components/ui/Logo";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { SmartOfferImage } from "@/components/ui/SmartOfferImage";
 import { OfferStatusBadge } from "@/components/ui/StatusBadge";
 import { useApi, useCountdown, useDocumentTitle } from "@/hooks/useApi";
 import {
   closedScheduleNotice,
   formatBusinessHours,
   getBusinessHoursStatus,
-  RESERVATION_RULES_TEXT,
 } from "@/lib/business-hours";
 import {
   absoluteOfferUrl,
@@ -37,6 +36,7 @@ import {
   Share2,
   ShieldCheck,
   Store,
+  X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -46,12 +46,26 @@ export function OfferDetailPage() {
   const { publicId = "" } = useParams();
   const offerQuery = useApi(() => publicService.offer(publicId), [publicId]);
   const [fav, setFav] = useState(false);
+  const [zoom, setZoom] = useState(false);
   useEffect(() => {
     const sync = () => setFav(favorites.has(publicId));
     sync();
     window.addEventListener("baaux:favorites", sync);
     return () => window.removeEventListener("baaux:favorites", sync);
   }, [publicId]);
+  useEffect(() => {
+    if (!zoom) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setZoom(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [zoom]);
   const offer = offerQuery.data;
   const countdown = useCountdown(offer?.expires_at ?? new Date().toISOString());
 
@@ -140,7 +154,14 @@ export function OfferDetailPage() {
       <div className="mt-0 grid gap-0 sm:mt-5 sm:gap-8 lg:grid-cols-[1.35fr_1fr] lg:items-start">
         <div>
           <div className="relative overflow-hidden sm:rounded-3xl sm:border sm:border-stone-200 sm:shadow-soft sm:dark:border-stone-800">
-            <ProductImage src={offer.image_url} alt={offer.title} className="aspect-[4/4.2] w-full sm:aspect-[4/3]" />
+            <button
+              type="button"
+              onClick={() => offer.image_url && setZoom(true)}
+              className="block w-full cursor-zoom-in text-left"
+              aria-label="Ampliar foto del producto"
+            >
+              <SmartOfferImage src={offer.image_url} alt={offer.title} />
+            </button>
             <div className="absolute left-3 top-3 flex items-center gap-2 sm:hidden">
               <Link to="/ofertas" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-sm backdrop-blur dark:bg-stone-900/85 dark:text-stone-200" aria-label="Volver">
                 <ArrowLeft className="h-4 w-4" />
@@ -360,14 +381,33 @@ export function OfferDetailPage() {
               consultar el estado con tu código en cualquier momento.
             </p>
           </div>
-          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50/60 p-4 text-[11px] leading-relaxed text-brand-900 dark:border-brand-800 dark:bg-brand-500/10 dark:text-brand-200">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>
-              <span className="font-semibold">Topes del apartado:</span> {RESERVATION_RULES_TEXT}
-            </p>
-          </div>
         </div>
       </div>
+
+      {zoom && offer.image_url && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Foto de ${offer.title}`}
+          onClick={() => setZoom(false)}
+          className="fixed inset-0 z-[80] flex cursor-zoom-out items-center justify-center bg-stone-950/90 p-4 backdrop-blur-sm"
+        >
+          <button
+            type="button"
+            onClick={() => setZoom(false)}
+            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+            aria-label="Cerrar foto"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={offer.image_url}
+            alt={offer.title}
+            onClick={(event) => event.stopPropagation()}
+            className="max-h-[90vh] max-w-full rounded-2xl object-contain shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 }

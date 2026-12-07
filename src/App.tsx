@@ -3,6 +3,7 @@ import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { ScrollToTop } from "@/components/layout/ScrollToTop";
 import { LogoIntro } from "@/components/ui/LogoIntro";
+import { RouteErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { PageLoader } from "@/components/ui/PageLoader";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import { RegisterPage } from "@/pages/auth/RegisterPage";
@@ -80,53 +81,55 @@ export function App() {
     <BrowserRouter>
       <LogoIntro />
       <ScrollToTop />
-      <Suspense fallback={<PageLoader />}>
-        <Routes>
-          <Route element={<PublicLayout />}>
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/comercios" element={<OwnerLandingPage />} />
-            <Route path="/ofertas" element={<ExplorePage />} />
-            <Route path="/ofertas/:publicId" element={<OfferDetailPage />} />
-            <Route path="/tienda/:slug" element={<BusinessPage />} />
-            <Route path="/reserva" element={<ReservationPage />} />
-            <Route path="/reserva/:code" element={<ReservationPage />} />
-            <Route path="/mi-tienda" element={<CustomerHomePage />} />
-            <Route path="/mi-cuenta" element={<CustomerAccountPage />} />
-            <Route path="/quienes-somos" element={<AboutPage />} />
-            <Route path="/terminos" element={<TermsPage />} />
-            <Route path="/privacidad" element={<PrivacyPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Route>
+      <RouteErrorBoundary>
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route element={<PublicLayout />}>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/comercios" element={<OwnerLandingPage />} />
+              <Route path="/ofertas" element={<ExplorePage />} />
+              <Route path="/ofertas/:publicId" element={<OfferDetailPage />} />
+              <Route path="/tienda/:slug" element={<BusinessPage />} />
+              <Route path="/reserva" element={<ReservationPage />} />
+              <Route path="/reserva/:code" element={<ReservationPage />} />
+              <Route path="/mi-tienda" element={<CustomerHomePage />} />
+              <Route path="/mi-cuenta" element={<CustomerAccountPage />} />
+              <Route path="/quienes-somos" element={<AboutPage />} />
+              <Route path="/terminos" element={<TermsPage />} />
+              <Route path="/privacidad" element={<PrivacyPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
 
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/registro" element={<RegisterPage />} />
-          <Route path="/cliente/login" element={<CustomerLoginPage />} />
-          <Route path="/cliente/registro" element={<CustomerRegisterPage />} />
-          <Route path="/recuperar" element={<ResetPasswordPage />} />
-          <Route path="/superadmin/login" element={<SuperAdminLoginPage />} />
-          <Route path="/superadmin" element={<SuperAdminPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/registro" element={<RegisterPage />} />
+            <Route path="/cliente/login" element={<CustomerLoginPage />} />
+            <Route path="/cliente/registro" element={<CustomerRegisterPage />} />
+            <Route path="/recuperar" element={<ResetPasswordPage />} />
+            <Route path="/superadmin/login" element={<SuperAdminLoginPage />} />
+            <Route path="/superadmin" element={<SuperAdminPage />} />
 
-          <Route
-            path="/app"
-            element={
-              <ProtectedRoute>
-                <AppShell />
-              </ProtectedRoute>
-            }
-          >
-            <Route index element={<DashboardPage />} />
-            <Route path="ofertas" element={<OffersPage />} />
-            <Route path="reservas" element={<ReservationsPage />} />
-            <Route path="validar" element={<ValidatePage />} />
-            <Route path="fidelizacion" element={<LoyaltyPage />} />
-            <Route path="sucursales" element={<BranchesPage />} />
-            <Route path="admin" element={<AdminPage />} />
-            <Route path="analitica" element={<AnalyticsPage />} />
-            <Route path="notificaciones" element={<NotificationsPage />} />
-            <Route path="ajustes" element={<SettingsPage />} />
-          </Route>
-        </Routes>
-      </Suspense>
+            <Route
+              path="/app"
+              element={
+                <ProtectedRoute>
+                  <AppShell />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<DashboardPage />} />
+              <Route path="ofertas" element={<OffersPage />} />
+              <Route path="reservas" element={<ReservationsPage />} />
+              <Route path="validar" element={<ValidatePage />} />
+              <Route path="fidelizacion" element={<LoyaltyPage />} />
+              <Route path="sucursales" element={<BranchesPage />} />
+              <Route path="admin" element={<AdminPage />} />
+              <Route path="analitica" element={<AnalyticsPage />} />
+              <Route path="notificaciones" element={<NotificationsPage />} />
+              <Route path="ajustes" element={<SettingsPage />} />
+            </Route>
+          </Routes>
+        </Suspense>
+      </RouteErrorBoundary>
     </BrowserRouter>
   );
 }

@@ -4,6 +4,7 @@ import { Input, Select, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useAuth } from "@/context/AuthContext";
 import { CATEGORIES } from "@/lib/constants";
+import { downscaleImage } from "@/lib/image-upload";
 import { cn, errorMessage, money } from "@/lib/utils";
 import { offersService, uploadsService } from "@/services/offers.service";
 import { branchService } from "@/services/saas.service";
@@ -349,12 +350,13 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
       toast.error("La imagen supera el límite de 5 MB.");
       return;
     }
+    const prepared = await downscaleImage(file);
     setUploading(true);
-    updatePreview(file);
+    updatePreview(prepared);
     try {
-      const result = await uploadsService.image(file);
+      const result = await uploadsService.image(prepared);
       setImageUrl(result.url);
-      setImageFile(file);
+      setImageFile(prepared);
       toast.success("Imagen lista");
     } catch (error) {
       toast.error(errorMessage(error));
@@ -410,7 +412,8 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
     const requestId = ++aiRequestRef.current;
     setGeneratingDraft(true);
     try {
-      const draft = await offersService.aiDraft({ prompt: prompt || undefined, image: imageFile });
+      const image = imageFile ? await downscaleImage(imageFile) : undefined;
+      const draft = await offersService.aiDraft({ prompt: prompt || undefined, image });
       if (requestId !== aiRequestRef.current) return;
       setValue("title", draft.title, { shouldValidate: true });
       if (draft.description?.trim()) {
@@ -648,7 +651,7 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                     <img
                       src={displayImage}
                       alt="Vista previa del producto"
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain object-center"
                     />
                     <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-stone-950/60 py-2.5 text-xs font-semibold text-white backdrop-blur-sm">
                       <Camera className="h-3.5 w-3.5" /> Toca para cambiar la foto

@@ -42,9 +42,10 @@ Reglas obligatorias:
 | Variable | Uso | Valor por defecto |
 |---|---|---|
 | `VITE_API_URL` | Base URL del backend. `src/lib/api.ts` construye `${API_BASE}/api${path}`. | Vacío: mismo origen (`/api/...`) |
+| `VITE_DEMO_MODE` | Activa el catálogo demo en las consultas públicas (`?demo=true`). Se resuelve en tiempo de build. | `false` (ausente equivale a `false`) |
 
-- `.env.example` solo declara `VITE_API_URL`; no contiene secretos.
-- En desarrollo, `vite.config.ts` proxyfica `/api`, `/uploads` y `/demo` a `http://127.0.0.1:8001`. El puerto del frontend es `5173`.
+- `.env.example` declara `VITE_API_URL` y `VITE_DEMO_MODE`; no contiene secretos. Está comentado con los dos escenarios de API: vacío en local (el proxy de Vite resuelve `/api`) y la URL pública del backend en Render para Vercel, sin `/api` y sin barra diagonal final. `VITE_DEMO_MODE` debe quedarse en `false` en producción y activarse solo en local/staging para demostraciones.
+- En desarrollo, `vite.config.ts` proxyfica `/api` y `/uploads` a `http://127.0.0.1:8001`. El puerto del frontend es `5173`. Las imágenes de demo (`/demo/*.svg`) se sirven desde `public/demo/` del propio frontend, no por proxy.
 - El README menciona el backend en `8000`, pero la configuración real de Vite apunta a `8001`. Usar `8001` o ajustar el proxy de forma explícita.
 - En producción no hay proxy de Vite: si el frontend y la API no comparten origen, `VITE_API_URL` debe apuntar al backend con CORS habilitado.
 - Service Worker y Web Push requieren HTTPS en producción (o `localhost` en desarrollo). El `manifest.webmanifest` se enlaza desde `index.html`.
@@ -95,6 +96,7 @@ No existe script de lint ni de tests en `package.json`; no inventar `npm run lin
 | `offersService.update` (`src/services/offers.service.ts`) | `PATCH /offers/{id}` | Actualización parcial. `OffersPage` lo usa para “Descontar 1 en mostrador” enviando `{ stock: stock - 1 }`. |
 | `businessService.update` (`src/services/auth.service.ts`) | `PATCH /business` | Perfil del comercio. Acepta `opens_at`/`closes_at` (`"HH:MM"` 24 h) además de los datos de contacto. `Business` y `PublicBusiness` los exponen como `string \| null` opcional. |
 | `pushService` (`src/services/push.service.ts`) | `GET /push/vapid-public-key` · `POST /push/subscribe` · `POST /push/unsubscribe` | VAPID devuelve `{ public_key: string }`. `subscribe` envía el `PushSubscriptionJSON` (`endpoint`, `keys`, `expirationTime`). `unsubscribe` envía `{ endpoint }`. El token (`merchant` o `customer`) se pasa explícito porque `/push/*` no se deduce por ruta. |
+| `publicService` (`src/services/public.service.ts`) | `GET /public/offers` · `/public/offers/colonies` · `/public/offers/{id}` · `/public/businesses/{slug}` | No recibe `demo` por página: `src/lib/demo-mode.ts` exporta `IS_DEMO_MODE` (`VITE_DEMO_MODE === "true"`) y el servicio lo aplica automáticamente en `offers`, `colonies`, `offer` y `business`. Con `false`/ausente el backend oculta los comercios `is_demo`; con `true` el storefront consulta el catálogo demo. |
 
 ### Tokens y selección de sesión
 
@@ -139,6 +141,7 @@ Consecuencia real: si en el mismo navegador coexisten tokens `superadmin` y `mer
 - `AuthContext.refresh()` intenta `authService.me()`; si falla, prueba `customerAuthService.me()` para no destruir una sesión de cliente, pero puede enmascarar fallos reales y dejar un token de comercio inválido.
 - `CustomerAuthContext.refresh()` no borra el token de cliente ante errores distintos de 401; el usuario puede quedar con UI deslogueada y token residual.
 - Favoritos: `src/lib/favorites.ts` guarda IDs en `baaux.favorites` y se sincroniza con `customerFavoritesService` (`/customer/favorites`). El evento local es `baaux:favorites`.
+- Modo demo del storefront: se decide en build con `VITE_DEMO_MODE` (`src/lib/demo-mode.ts` exporta `IS_DEMO_MODE`). `publicService` agrega el parámetro `demo` automáticamente en sus cuatro lecturas públicas; no existe botón, badge, banner, `sessionStorage` ni lectura de `?demo=1` en la UI pública. Dentro de `/app` el comportamiento sigue derivándose de `business.is_demo`.
 
 ### Hooks (`src/hooks/useApi.ts`)
 
@@ -147,7 +150,7 @@ Consecuencia real: si en el mismo navegador coexisten tokens `superadmin` y `mer
 | `useApi(loader, deps)` | Devuelve `{ data, loading, error, reload, setData }`. Ejecuta `loader` al montar y cuando cambian `deps` o `version`. No usa `AbortController`; una respuesta vieja puede pisar a una nueva. |
 | `useDebounce(value, delay = 350)` | Retrasa valores de búsqueda. |
 | `useDocumentTitle(title)` | Aplica `"<title> · baaUx"`. |
-| `useCountdown(target)` | Etiqueta de tiempo restante; actualiza cada 30 s. |
+| `useCountdown(target)` | Etiqueta de tiempo restante; actualiza cada 30 s. Acepta `null \| undefined` o una fecha inválida y devuelve `Sin límite` sin lanzar `RangeError: Invalid time value`. |
 
 ## 5. Mapa de rutas, guards y convenciones UI
 
@@ -223,12 +226,17 @@ Consecuencia real: si en el mismo navegador coexisten tokens `superadmin` y `mer
 | Fechas | `date-fns` con locale `es`; helpers `formatDate`, `formatDateTime`, `pickupLabel`, `expiryLabel`, `relativeTime`; en algunos puntos se usa `toLocaleString("es-MX")`. |
 | Toasts | `sonner`: `toast.success` / `toast.error`; mensajes de error con `errorMessage(error)`. |
 | Estados vacíos/carga | `EmptyState`, `Skeleton`, `CardSkeleton`, `TableSkeleton`. |
+| Imagen de oferta en detalle | `SmartOfferImage` (`src/components/ui/SmartOfferImage.tsx`): fondo con la misma imagen `blur-xl scale-110 opacity-35 object-cover` y primer plano `object-contain` en contenedor `aspect-[16/10] max-h-[420px]`. `OfferDetailPage` la envuelve en un botón que abre un lightbox `role="dialog"`; se cierra con `Escape`, clic fuera o botón, y bloquea el scroll del body mientras está abierto. |
+| Tarjetas de catálogo | `OfferCard` mantiene `aspect-[4/3]`, `object-cover object-center` y fondo `bg-stone-100 dark:bg-stone-800` para evitar saltos de layout y recortes agresivos. |
+| Subida de imagen | `src/lib/image-upload.ts` (`downscaleImage`) reduce en `<canvas>` la foto si el lado más largo supera 1400 px, conserva la proporción y re-encoda a JPEG/WebP con calidad 0.85. `OfferFormModal.handleFile` la aplica antes de `uploadsService.image` y de `offersService.aiDraft`; devuelve el archivo original si es SVG/GIF o si el navegador no puede procesarlo. La vista previa usa `object-contain`. |
+| Modo demo | Sin UI pública dedicada: `VITE_DEMO_MODE=true` hace que `publicService` consulte el catálogo demo. No agregar botones, badges ni banners de demo al storefront. En `/app`, `business.is_demo` mantiene el modo de solo lectura. |
 | Badges de estado | `OfferStatusBadge`, `ReservationStatusBadge`. |
 | Menús de acciones | `ActionMenu` (`src/components/ui/ActionMenu.tsx`) abre el menú con `createPortal` en `document.body`, `position: fixed` y `z-[60]` para que `overflow-x-auto` no lo recorte. Alinea a la derecha con `getBoundingClientRect()` y lo abre hacia arriba si no hay espacio debajo. Cierra con clic fuera, `Escape`, `resize` y `scroll` (`capture: true`); expone `aria-haspopup="menu"`, `aria-expanded`, `role="menu"`/`menuitem` y navegación con flechas. |
 | Modales | `Modal`, `ConfirmDialog`; en móvil se usan hojas inferiores con `rounded-t-3xl`. |
+| Errores de render | `RouteErrorBoundary` (`src/components/ui/ErrorBoundary.tsx`) envuelve todas las rutas en `App.tsx` y se reinicia al cambiar de ruta/query. `ErrorBoundary` (clase base) también envuelve `<App />` en `main.tsx`. Muestra tarjeta clara/oscura con “Reintentar”, “Mis pedidos” (`/mi-cuenta?tab=pedidos`) y “Volver al inicio” en vez de pantalla en blanco. |
 | Precios y stock | `OfferFormModal` valida precio original ≥ precio de oferta y vigencia futura en horario local. |
 | Horario del comercio | `SettingsPage` captura `opens_at`/`closes_at` con `type="time"` y `disabled={!canMutate}` en demo; exige ambos o ninguno y cierre > apertura. `OfferDetailPage`, `BusinessPage` y `ReservationPage` muestran el horario, si está abierto/cerrado ahora y un aviso de próxima apertura cuando aplica. La comparación usa la hora local del cliente. |
-| Topes de apartado | Reglas visibles en `OfferDetailPage`, `BusinessPage`, `ReservationPage` y `ReservationForm`: máx. 3 unidades por apartado, máx. 2 apartados activos y 15 min de tolerancia. `ReservationForm` limita la cantidad y bloquea el envío al llegar a 2 apartados activos. |
+| Topes de apartado | Una sola leyenda contextual por vista: `reservationLimitsText(maxUnits)` (`"Máx. N unidades por apartado y hasta 2 apartados activos simultáneos."`) junto al selector de `ReservationForm` (usado por `OfferDetailPage`) y `PICKUP_TOLERANCE_TEXT` (`"Cuentas con 15 min de tolerancia después de la hora límite en mostrador."`) solo en el ticket de `ReservationPage`. `BusinessPage` ya no repite la leyenda global. `ReservationForm` acota la cantidad a `min(3, disponible)` y bloquea el envío al llegar a 2 apartados activos; `ValidatePage` permite confirmar `expired` dentro de los 15 min de tolerancia y muestra el tiempo de gracia restante. |
 | “Al cierre” / “Mañana al cierre” | En `OfferFormModal`, “Al cierre” fija `expires_at` con `business.closes_at` (fallback `21:00`) para hoy; “Mañana al cierre” usa la misma hora y envía la vigencia al día siguiente. El campo es una hora local y el formulario calcula la fecha al guardar. |
 | Formulario de oferta | `OfferFormModal` en 2 pasos con indicador “Paso 1: Foto con IA” / “Paso 2: Detalles y precio”. Crear abre en Paso 1; editar (cualquier `offer`) abre en Paso 2. El footer solo muestra “Publicar/Guardar” en Paso 2. |
 | Foto de oferta | Paso 1: área táctil amplia con vista previa, `accept="image/*"` + `capture="environment"`, botones “Tomar foto”/“Subir” y “Quitar”. |
@@ -260,7 +268,7 @@ Consecuencia real: si en el mismo navegador coexisten tokens `superadmin` y `mer
 | Baja | `src/pages/public/OwnerLandingPage.tsx` | Credenciales demo hardcodeadas: `demo@baaux.app` / `demo1234`. | Riesgo si el backend reutiliza esas credenciales en producción. | Mover a configuración de entorno o eliminar el acceso automático. |
 | Baja | `src/pages/app/SettingsPage.tsx` | El plan muestra "Demo" para cualquier plan distinto de `pro` y el texto dice "Sin límites activos en esta demo". | Confusión para cuentas reales. | Derivar etiqueta de `business.plan` y `is_demo`. |
 | Baja | `src/hooks/useApi.ts` | Sin `AbortController` ni deduplicación; `loaderRef` se reasigna en cada render. | Condiciones de carrera al cambiar filtros rápido. | Añadir cancelación y clave de request. |
-| Baja | Repositorio | No hay ESLint, tests ni `ErrorBoundary`. | Regresiones no detectadas; errores de render tumban la app. | Añadir lint/test mínimos y un boundary global. |
+| Baja | Repositorio | No hay ESLint ni tests automatizados (el `ErrorBoundary` global ya existe). | Regresiones no detectadas por CI. | Añadir lint/test mínimos. |
 | Baja | `src/lib/utils.ts` | `mapsLink` y valores por defecto asumen "Mérida". | Difícil reutilizar en otras ciudades. | Parametrizar ciudad/estado. |
 
 ### Puntos ciegos operativos
@@ -270,5 +278,6 @@ Consecuencia real: si en el mismo navegador coexisten tokens `superadmin` y `mer
 - Sin `VITE_API_URL`, el build de producción espera que `/api` esté en el mismo origen.
 - El escaneo QR depende de `BarcodeDetector`, no disponible en todos los navegadores; el fallback manual es obligatorio.
 - El Service Worker solo atiende `push` y `notificationclick`; no hay caché offline ni estrategia de actualización. Web Push requiere HTTPS (o `localhost`) y permiso explícito del usuario.
+- `VITE_DEMO_MODE` se resuelve en tiempo de build: cambiarla exige recompilar/redesplegar. Un build de producción con `true` expondría el catálogo demo; mantenerla en `false` fuera de local/staging.
 - La demo no está aislada de mutaciones en todas las pantallas; el backend es la última defensa.
 - No hay manejo de expiración de sesión más allá del 401; una pestaña abierta puede quedar con estado inconsistente.

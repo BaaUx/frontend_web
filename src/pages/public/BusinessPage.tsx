@@ -10,11 +10,10 @@ import {
   closedScheduleNotice,
   formatBusinessHours,
   getBusinessHoursStatus,
-  RESERVATION_RULES_TEXT,
 } from "@/lib/business-hours";
 import { mapsLink, whatsappLink } from "@/lib/utils";
 import { publicService } from "@/services/public.service";
-import { Clock3, MapPin, MessageCircle, PackageSearch, ShieldCheck, Store } from "lucide-react";
+import { Clock3, MapPin, MessageCircle, PackageSearch, Store } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -158,13 +157,6 @@ export function BusinessPage() {
           </div>
         </div>
       )}
-
-      <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50/60 p-4 text-[11px] leading-relaxed text-brand-900 dark:border-brand-800 dark:bg-brand-500/10 dark:text-brand-200">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-        <p>
-          <span className="font-semibold">Topes del apartado:</span> {RESERVATION_RULES_TEXT}
-        </p>
-      </div>
 
       <div className="mt-8 flex items-end justify-between gap-4">
         <div>

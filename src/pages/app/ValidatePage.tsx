@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ReservationStatusBadge } from "@/components/ui/StatusBadge";
 import { useDocumentTitle } from "@/hooks/useApi";
+import { RESERVATION_RULES } from "@/lib/business-hours";
 import { errorMessage, money, pickupLabel } from "@/lib/utils";
 import { reservationsService } from "@/services/reservations.service";
 import type { Reservation } from "@/types";
@@ -23,13 +24,23 @@ function useNowTick(active: boolean) {
   return now;
 }
 
+function formatDuration(ms: number) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  return `${h}h ${m}m ${s}s`;
+}
+
 function remainingLabel(expiresAt: string | null | undefined, now: number) {
   if (!expiresAt) return "Sin límite";
-  const ms = new Date(expiresAt).getTime() - now;
-  if (ms <= 0) return "Vencido";
-  const m = Math.floor(ms / 60000);
-  const s = Math.floor((ms % 60000) / 1000);
-  return `${Math.floor(m / 60)}h ${m % 60}m ${s}s`;
+  const deadline = new Date(expiresAt).getTime();
+  if (Number.isNaN(deadline)) return "Sin límite";
+  const diff = deadline - now;
+  if (diff > 0) return formatDuration(diff);
+  const grace = deadline + RESERVATION_RULES.pickupToleranceMinutes * 60_000 - now;
+  if (grace > 0) return `Tolerancia ${formatDuration(grace)}`;
+  return "Vencido";
 }
 
 export function ValidatePage() {
@@ -45,7 +56,11 @@ export function ValidatePage() {
   const [scanError, setScanError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const now = useNowTick(results.some((r) => r.status === "confirmed" || r.status === "pending"));
+  const now = useNowTick(
+    results.some(
+      (r) => r.status === "pending" || r.status === "confirmed" || r.status === "expired",
+    ),
+  );
 
   const stopScan = () => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -173,8 +188,21 @@ export function ValidatePage() {
               {results.length === 0 ? (
                 <EmptyState icon={Search} title="Sin resultados" description="Busca por código, nombre o teléfono para validar una recogida." />
               ) : results.map((r) => {
-                const canPickup = r.status === "pending" || r.status === "confirmed";
-                const expired = r.status === "expired" || (r.expires_at ? new Date(r.expires_at).getTime() < now : false);
+                const deadline = r.expires_at ?? r.pickup_at;
+                const deadlineMs = deadline ? new Date(deadline).getTime() : Number.NaN;
+                const hasDeadline = Number.isFinite(deadlineMs);
+                const toleranceMs = RESERVATION_RULES.pickupToleranceMinutes * 60_000;
+                const withinTolerance = !hasDeadline || now <= deadlineMs + toleranceMs;
+                const pastTolerance = hasDeadline && now > deadlineMs + toleranceMs;
+                const canPickup =
+                  (r.status === "pending" || r.status === "confirmed" || r.status === "expired") &&
+                  withinTolerance;
+                const showExpired =
+                  r.status !== "picked_up" &&
+                  r.status !== "cancelled" &&
+                  r.status !== "rejected" &&
+                  pastTolerance;
+                const inTolerance = r.status === "expired" && !pastTolerance;
                 const subtotal = r.subtotal_cents ?? r.offer.price_cents * r.quantity;
                 const discount = r.redeem_discount_cents ?? 0;
                 const amountDue = r.amount_due_cents ?? Math.max(subtotal - discount, 0);
@@ -189,20 +217,21 @@ export function ValidatePage() {
                             <h3 className="font-display text-base font-bold text-stone-900 dark:text-white">{r.offer.title}</h3>
                             <p className="text-sm text-stone-500 dark:text-stone-400">{r.customer_name} · {r.customer_phone}</p>
                           </div>
-                          <ReservationStatusBadge status={expired && r.status !== "picked_up" ? "expired" : r.status} />
+                          <ReservationStatusBadge status={showExpired ? "expired" : r.status} />
                         </div>
                         <dl className="mt-3 grid gap-2 text-xs text-stone-600 dark:text-stone-400 sm:grid-cols-2">
                           <div><dt className="font-medium text-stone-500">Cantidad</dt><dd>{r.quantity} ud. · {money(amountDue)}{discount > 0 ? ` (desc. −${money(discount)})` : ""}</dd></div>
                           <div><dt className="font-medium text-stone-500">Apartado</dt><dd>{new Date(r.created_at).toLocaleString("es-MX")}</dd></div>
-                          <div><dt className="font-medium text-stone-500">Límite recogida</dt><dd>{pickupLabel(r.expires_at ?? r.pickup_at)}</dd></div>
-                          <div><dt className="font-medium text-stone-500">Tiempo restante</dt><dd className={expired ? "text-rose-600" : "text-amber-600 dark:text-amber-400"}><Clock3 className="mr-1 inline h-3.5 w-3.5" />{remainingLabel(r.expires_at ?? r.pickup_at, now)}</dd></div>
+                          <div><dt className="font-medium text-stone-500">Límite recogida</dt><dd>{pickupLabel(deadline)}</dd></div>
+                          <div><dt className="font-medium text-stone-500">Tiempo restante</dt><dd className={showExpired ? "text-rose-600" : "text-amber-600 dark:text-amber-400"}><Clock3 className="mr-1 inline h-3.5 w-3.5" />{remainingLabel(deadline, now)}</dd></div>
                           <div><dt className="font-medium text-stone-500">Puntos a recibir</dt><dd>{(r.points_awarded ?? 0) > 0 ? `${r.points_awarded} acreditados` : "Según configuración de la oferta"}</dd></div>
                           <div><dt className="font-medium text-stone-500">Canje aplicado</dt><dd>{(r.points_redeemed ?? 0) > 0 ? `${r.points_redeemed} pts` : "Ninguno"}</dd></div>
                         </dl>
                         {r.status === "picked_up" && <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" /> Producto recogido</p>}
                         {r.status === "cancelled" && <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400"><XCircle className="h-3.5 w-3.5" /> Apartado cancelado</p>}
-                        {expired && r.status !== "picked_up" && r.status !== "cancelled" && <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400"><XCircle className="h-3.5 w-3.5" /> Apartado vencido</p>}
-                        {canPickup && !expired && (
+                        {showExpired && <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400"><XCircle className="h-3.5 w-3.5" /> Apartado vencido</p>}
+                        {inTolerance && <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400"><Clock3 className="h-3.5 w-3.5" /> Dentro de los {RESERVATION_RULES.pickupToleranceMinutes} min de tolerancia: aún puedes confirmar la entrega.</p>}
+                        {canPickup && (
                           <div className="mt-4">
                             <Button className="gap-1.5" onClick={() => setConfirmTarget(r)}><PackageCheck className="h-4 w-4" /> Confirmar entrega</Button>
                           </div>

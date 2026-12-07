@@ -51,9 +51,13 @@ export function useDocumentTitle(title: string) {
   }, [title]);
 }
 
-export function useCountdown(target: string) {
+export function useCountdown(target: string | null | undefined) {
   const compute = useCallback(() => {
-    const diff = new Date(target).getTime() - Date.now();
+    if (!target) return { expired: false, label: "Sin límite" };
+    const date = new Date(target);
+    const time = date.getTime();
+    if (Number.isNaN(time)) return { expired: false, label: "Sin límite" };
+    const diff = time - Date.now();
     if (diff <= 0) return { expired: true, label: "Vencida" };
     const hours = Math.floor(diff / 3_600_000);
     const minutes = Math.floor((diff % 3_600_000) / 60_000);

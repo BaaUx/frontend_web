@@ -4,8 +4,17 @@ export const RESERVATION_RULES = {
   pickupToleranceMinutes: 15,
 } as const;
 
-export const RESERVATION_RULES_TEXT =
-  "Máx. 3 unidades por apartado, máx. 2 apartados activos y 15 min de tolerancia.";
+/** Single, context-aware line for the pre-checkout quantity selector. */
+export function reservationLimitsText(
+  maxUnits: number = RESERVATION_RULES.maxUnitsPerReservation,
+): string {
+  const units = Math.min(Math.max(1, maxUnits), RESERVATION_RULES.maxUnitsPerReservation);
+  return `Máx. ${units} unidades por apartado y hasta ${RESERVATION_RULES.maxActiveReservations} apartados activos simultáneos.`;
+}
+
+/** Single line shown on an already-created ticket. */
+export const PICKUP_TOLERANCE_TEXT =
+  `Cuentas con ${RESERVATION_RULES.pickupToleranceMinutes} min de tolerancia después de la hora límite en mostrador.`;
 
 function timeToMinutes(value: string | null | undefined): number | null {
   if (!value) return null;

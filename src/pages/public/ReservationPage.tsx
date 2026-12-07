@@ -10,7 +10,7 @@ import {
   closedScheduleNotice,
   formatBusinessHours,
   getBusinessHoursStatus,
-  RESERVATION_RULES_TEXT,
+  PICKUP_TOLERANCE_TEXT,
 } from "@/lib/business-hours";
 import { formatDateTime, mapsLink, money, whatsappLink } from "@/lib/utils";
 import { publicService } from "@/services/public.service";
@@ -48,6 +48,11 @@ export function ReservationPage() {
   const reservation = query.data;
 
   useDocumentTitle(code ? `Reserva ${code}` : "Consultar reserva");
+
+  // Hooks must run in the same order on every render: they live here, before
+  // any early return, so the loading/error branches never change the hook count.
+  const deadline = reservation?.expires_at ?? reservation?.pickup_at ?? null;
+  const deadlineCountdown = useCountdown(deadline);
 
   const onLookup = (event: FormEvent) => {
     event.preventDefault();
@@ -107,6 +112,19 @@ export function ReservationPage() {
     );
   }
 
+  const deadlineAction = (
+    <div className="flex flex-col gap-2 sm:flex-row">
+      <Link to="/mi-cuenta?tab=pedidos">
+        <Button className="w-full">Volver a mis pedidos</Button>
+      </Link>
+      <Link to="/reserva">
+        <Button variant="outline" className="w-full">
+          Buscar otro código
+        </Button>
+      </Link>
+    </div>
+  );
+
   if (query.error || !reservation) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
@@ -114,18 +132,7 @@ export function ReservationPage() {
           icon={PackageSearch}
           title="No encontramos esa reserva"
           description={query.error ?? "Revisa el código o consulta con el comercio."}
-          action={
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Link to="/reserva">
-                <Button variant="outline" className="w-full">
-                  Buscar otro código
-                </Button>
-              </Link>
-              <Link to="/ofertas">
-                <Button className="w-full">Explorar ofertas</Button>
-              </Link>
-            </div>
-          }
+          action={deadlineAction}
         />
       </div>
     );
@@ -136,8 +143,6 @@ export function ReservationPage() {
   const subtotal = reservation.subtotal_cents ?? reservation.offer.price_cents * reservation.quantity;
   const discount = reservation.redeem_discount_cents ?? 0;
   const total = reservation.amount_due_cents ?? Math.max(subtotal - discount, 0);
-  const deadline = reservation.expires_at ?? reservation.pickup_at;
-  const deadlineCountdown = useCountdown(deadline);
   const hours = getBusinessHoursStatus(reservation.business.opens_at, reservation.business.closes_at);
   const schedule = formatBusinessHours(reservation.business.opens_at, reservation.business.closes_at);
 
@@ -283,7 +288,13 @@ export function ReservationPage() {
                 {formatDateTime(deadline)}
               </dd>
               <dd className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
-                {failed ? "Apartado finalizado" : deadlineCountdown.expired ? "Tiempo vencido" : `Te quedan ${deadlineCountdown.label}`}
+                {failed
+                  ? "Apartado finalizado"
+                  : !deadline
+                    ? "Sin fecha límite registrada"
+                    : deadlineCountdown.expired
+                      ? "Tiempo vencido"
+                      : `Te quedan ${deadlineCountdown.label}`}
               </dd>
             </div>
             <div>
@@ -393,7 +404,7 @@ export function ReservationPage() {
       <div className="mt-8 flex flex-wrap items-center justify-center gap-2 text-center text-[11px] text-stone-400">
         <Badge variant="muted">Pago en tienda</Badge>
         <span>·</span>
-        <span>{RESERVATION_RULES_TEXT}</span>
+        <span>{PICKUP_TOLERANCE_TEXT}</span>
       </div>
     </div>
   );

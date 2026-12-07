@@ -23,7 +23,7 @@ export function OfferCard({ offer, className }: { offer: OfferPublic; className?
           src={offer.image_url}
           alt={offer.title}
           className="h-full w-full"
-          imgClassName="transition duration-300 group-hover:scale-[1.03]"
+          imgClassName="object-cover object-center transition duration-300 group-hover:scale-[1.03]"
         />
         {off > 0 && !expired && (
           <span className="absolute left-2.5 top-2.5 rounded-full bg-brand-600 px-2 py-1 text-[10px] font-bold tabular-nums text-white shadow-sm sm:text-[11px]">
