@@ -19,8 +19,6 @@ import {
   ChevronDown,
   ImagePlus,
   Loader2,
-  Mic,
-  MicOff,
   Sparkles,
   X,
 } from "lucide-react";
@@ -73,20 +71,40 @@ const schema = z
   });
 
 type FormValues = z.infer<typeof schema>;
+type ExpiryDay = "today" | "tomorrow";
+type FormStep = 1 | 2;
+
+interface ExpiryPreset {
+  time: string;
+  day: ExpiryDay;
+}
 
 function toTimeValue(value: Date | string): string {
   const date = new Date(value);
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
-function defaultExpiryTime(): string {
-  const d = new Date(Date.now() + 240 * 60_000);
-  const end = new Date();
-  end.setHours(23, 59, 0, 0);
-  return toTimeValue(d > end ? end : d);
+/** Al cierre de hoy si aún no pasa; si ya cerró, dos horas como respaldo. */
+function defaultExpiry(closesAt?: string | null): ExpiryPreset {
+  const now = new Date();
+  if (closesAt) {
+    const [hh, mm] = closesAt.split(":").map(Number);
+    if (Number.isInteger(hh) && Number.isInteger(mm) && hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+      const closing = new Date(now);
+      closing.setHours(hh, mm, 0, 0);
+      if (closing.getTime() > now.getTime()) {
+        return { time: toTimeValue(closing), day: "today" };
+      }
+    }
+  }
+  const fallback = new Date(now.getTime() + 2 * 60 * 60_000);
+  return {
+    time: toTimeValue(fallback),
+    day: fallback.toDateString() === now.toDateString() ? "today" : "tomorrow",
+  };
 }
 
-function dayValueForDate(value: string): "today" | "tomorrow" {
+function dayValueForDate(value: string): ExpiryDay {
   const target = new Date(value);
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -113,66 +131,26 @@ function resolveDraftExpiry(value: string): string | null {
   return toTimeValue(parsed);
 }
 
-interface SpeechAlternativeLike {
-  readonly transcript: string;
-}
-
-interface SpeechResultLike {
-  readonly isFinal: boolean;
-  readonly length: number;
-  [index: number]: SpeechAlternativeLike;
-}
-
-interface SpeechResultListLike {
-  readonly length: number;
-  [index: number]: SpeechResultLike;
-}
-
-interface SpeechResultEventLike extends Event {
-  readonly resultIndex: number;
-  readonly results: SpeechResultListLike;
-}
-
-interface SpeechErrorEventLike extends Event {
-  readonly error: string;
-}
-
-interface SpeechRecognitionLike extends EventTarget {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  maxAlternatives: number;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-  onstart: (() => void) | null;
-  onresult: ((event: SpeechResultEventLike) => void) | null;
-  onerror: ((event: SpeechErrorEventLike) => void) | null;
-  onend: (() => void) | null;
-}
-
-interface SpeechWindow {
-  SpeechRecognition?: new () => SpeechRecognitionLike;
-  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-}
-
-function getSpeechRecognition(): (new () => SpeechRecognitionLike) | null {
-  if (typeof window === "undefined") return null;
-  const speechWindow = window as unknown as SpeechWindow;
-  return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition ?? null;
-}
-
-type FormStep = 1 | 2;
-
 function parseCents(value: string): number {
   const amount = Number(value);
   return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : 0;
 }
 
+function quickChipClass(active: boolean): string {
+  return cn(
+    "inline-flex h-11 items-center justify-center rounded-xl border px-4 text-sm font-semibold transition",
+    active
+      ? "border-brand-600 bg-brand-600 text-white shadow-sm dark:border-brand-500 dark:bg-brand-500 dark:text-brand-950"
+      : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:border-stone-600",
+  );
+}
+
 const formSteps: { id: FormStep; label: string }[] = [
-  { id: 1, label: "Paso 1: Foto con IA" },
-  { id: 2, label: "Paso 2: Detalles y precio" },
+  { id: 1, label: "Paso 1: Foto" },
+  { id: 2, label: "Paso 2: Precio y publicación" },
 ];
+
+const DISCOUNT_PRESETS = [30, 40, 50] as const;
 
 function StepIndicator({ step }: { step: FormStep }) {
   return (
@@ -236,18 +214,14 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
   const [aiPrompt, setAiPrompt] = useState("");
   const [generatingDraft, setGeneratingDraft] = useState(false);
   const [step, setStep] = useState<FormStep>(1);
-  const [listening, setListening] = useState(false);
-  const [speechSupported, setSpeechSupported] = useState(false);
+  const [showCustomExpiry, setShowCustomExpiry] = useState(false);
   const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<string | null>(null);
   const aiRequestRef = useRef(0);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const speechBaseRef = useRef("");
-  const speechFinalRef = useRef("");
-  const speechLiveRef = useRef("");
-  const draftOnStopRef = useRef(false);
+
+  const initialExpiry = defaultExpiry(business?.closes_at);
 
   const {
     register,
@@ -264,22 +238,18 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
       category: "Frutas",
       price: "",
       original_price: "",
-      stock: "1",
+      stock: "5",
       branch_id: "",
       max_per_customer: "0",
       payment_mode: "in_store",
-      expires_at: defaultExpiryTime(),
-      expires_day: "today",
+      expires_at: initialExpiry.time,
+      expires_day: initialExpiry.day,
       pickup_note: "",
     },
   });
 
   useEffect(() => {
-    setSpeechSupported(getSpeechRecognition() !== null);
     return () => {
-      draftOnStopRef.current = false;
-      recognitionRef.current?.abort();
-      recognitionRef.current = null;
       if (previewRef.current) URL.revokeObjectURL(previewRef.current);
       previewRef.current = null;
     };
@@ -287,13 +257,10 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
 
   useEffect(() => {
     aiRequestRef.current += 1;
-    draftOnStopRef.current = false;
-    recognitionRef.current?.abort();
-    recognitionRef.current = null;
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     previewRef.current = null;
     setPreviewUrl(null);
-    setListening(false);
+    setShowCustomExpiry(false);
     if (!open) {
       setGeneratingDraft(false);
       return;
@@ -313,25 +280,26 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
         stock: String(offer.stock),
         branch_id: offer.branch_id ? String(offer.branch_id) : "",
         max_per_customer: String(offer.max_per_customer ?? 0),
-        payment_mode: (offer.payment_mode ?? "in_store") as "in_store" | "prepaid",
+        payment_mode: offer.payment_mode === "prepaid" ? "prepaid" : "in_store",
         expires_at: toTimeValue(offer.expires_at),
         expires_day: dayValueForDate(offer.expires_at),
         pickup_note: offer.pickup_note ?? "",
       });
       setImageUrl(offer.image_url);
     } else {
+      const expiry = defaultExpiry(business?.closes_at);
       reset({
         title: "",
         description: "",
         category: "Frutas",
         price: "",
         original_price: "",
-        stock: "1",
+        stock: "5",
         branch_id: "",
         max_per_customer: "0",
         payment_mode: "in_store",
-        expires_at: defaultExpiryTime(),
-        expires_day: "today",
+        expires_at: expiry.time,
+        expires_day: expiry.day,
         pickup_note: "",
       });
       setImageUrl(null);
@@ -386,21 +354,32 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
   const originalPriceCents = parseCents(originalPriceValue);
   const savingsCents = originalPriceCents > priceCents ? originalPriceCents - priceCents : 0;
   const savingsPct = savingsCents > 0 ? Math.round((savingsCents / originalPriceCents) * 100) : 0;
+  const canGenerate = Boolean(imageFile || aiPrompt.trim());
+  const discountPresets =
+    originalPriceCents > 0
+      ? DISCOUNT_PRESETS.map((percent) => {
+          const pesos = Math.round((originalPriceCents / 100) * (1 - percent / 100));
+          const cents = pesos * 100;
+          return { percent, cents, active: priceCents === cents };
+        })
+      : [];
 
   const twoHourTarget = new Date(Date.now() + 2 * 60 * 60_000);
-  const twoHourDay: "today" | "tomorrow" =
+  const twoHourDay: ExpiryDay =
     twoHourTarget.toDateString() === new Date().toDateString() ? "today" : "tomorrow";
   const twoHourTime = toTimeValue(twoHourTarget);
+  const closingTime = business?.closes_at ?? "21:00";
 
-  const chooseExpiry = (time: string, day: "today" | "tomorrow") => {
+  const chooseExpiry = (time: string, day: ExpiryDay) => {
     setValue("expires_at", time, { shouldValidate: true });
     setValue("expires_day", day, { shouldValidate: true });
+    setShowCustomExpiry(false);
   };
 
-  const isExpiryChoice = (time: string, day: "today" | "tomorrow") =>
+  const isExpiryChoice = (time: string, day: ExpiryDay) =>
     expiresTime === time && expiresDay === day;
 
-  const generateDraft = async (promptOverride?: string) => {
+  const generateDraft = async () => {
     if (generatingDraft) return;
     if (business?.is_demo) {
       toast.error("La IA está desactivada en la cuenta demo.");
@@ -410,9 +389,9 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
       toast.error("Configura tu horario de atención antes de publicar ofertas.");
       return;
     }
-    const prompt = (promptOverride ?? aiPrompt).trim();
+    const prompt = aiPrompt.trim();
     if (!prompt && !imageFile) {
-      toast.error("Escribe una descripción, dicta o sube una foto para generar el borrador.");
+      toast.error("Escribe una nota o sube una foto para generar el borrador.");
       return;
     }
 
@@ -435,103 +414,13 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
         setValue("expires_at", expiry, { shouldValidate: true });
         setValue("expires_day", "today", { shouldValidate: true });
       }
-      toast.success("Borrador listo. Revisa los datos y publica");
+      toast.success("Borrador listo. Revisa y publica.");
       setStep(2);
     } catch (error) {
       if (requestId === aiRequestRef.current) toast.error(errorMessage(error));
     } finally {
       if (requestId === aiRequestRef.current) setGeneratingDraft(false);
     }
-  };
-
-  const startDictation = () => {
-    const Recognition = getSpeechRecognition();
-    if (!Recognition) return;
-
-    recognitionRef.current?.abort();
-    const recognition = new Recognition();
-    recognition.lang = "es-MX";
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-
-    speechBaseRef.current = aiPrompt.trim();
-    speechFinalRef.current = "";
-    speechLiveRef.current = "";
-    draftOnStopRef.current = true;
-
-    recognition.onstart = () => setListening(true);
-    recognition.onresult = (event) => {
-      let finalText = speechFinalRef.current;
-      let interimText = "";
-      for (let index = event.resultIndex; index < event.results.length; index += 1) {
-        const result = event.results[index];
-        const transcript = result[0]?.transcript ?? "";
-        if (result.isFinal) finalText += transcript;
-        else interimText += transcript;
-      }
-      speechFinalRef.current = finalText;
-      const combined = [speechBaseRef.current, finalText.trim(), interimText.trim()]
-        .filter(Boolean)
-        .join(" ")
-        .trim();
-      speechLiveRef.current = combined;
-      setAiPrompt(combined);
-    };
-    recognition.onerror = (event) => {
-      setListening(false);
-      if (event.error === "aborted") draftOnStopRef.current = false;
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        toast.error("Permiso de micrófono denegado. Habilítalo en tu navegador.");
-      } else if (event.error !== "aborted" && event.error !== "no-speech") {
-        toast.error("No pudimos escucharte. Intenta de nuevo.");
-      }
-    };
-    recognition.onend = () => {
-      setListening(false);
-      recognitionRef.current = null;
-      const finalText = speechFinalRef.current.trim();
-      const text = finalText
-        ? [speechBaseRef.current, finalText].filter(Boolean).join(" ").trim()
-        : speechLiveRef.current.trim();
-      if (text) setAiPrompt(text);
-      if (draftOnStopRef.current && text) {
-        draftOnStopRef.current = false;
-        void generateDraft(text);
-      }
-    };
-
-    recognitionRef.current = recognition;
-    try {
-      recognition.start();
-      setListening(true);
-    } catch {
-      recognitionRef.current = null;
-      toast.error("No pudimos iniciar el dictado. Revisa el permiso del micrófono.");
-    }
-  };
-
-  const stopDictation = (requestDraft: boolean) => {
-    draftOnStopRef.current = requestDraft;
-    const recognition = recognitionRef.current;
-    if (!recognition) {
-      setListening(false);
-      return;
-    }
-    try {
-      recognition.stop();
-    } catch {
-      recognitionRef.current = null;
-      setListening(false);
-    }
-  };
-
-  const toggleDictation = () => {
-    if (listening) {
-      stopDictation(true);
-      return;
-    }
-    startDictation();
   };
 
   const onSubmit = async (values: FormValues) => {
@@ -583,15 +472,25 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
       description={
         isEdit
           ? "Los cambios se reflejan de inmediato en el enlace público."
-          : "Con estos datos generamos el flyer y el enlace con QR."
+          : "Publica en segundos: una foto, un precio y listo."
       }
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={saving}>
+          <Button
+            variant="outline"
+            onClick={onClose}
+            disabled={saving}
+            className="w-full sm:w-auto"
+          >
             Cancelar
           </Button>
           {!scheduleBlocked && step === 2 && (
-            <Button form="offer-form" type="submit" loading={saving}>
+            <Button
+              form="offer-form"
+              type="submit"
+              loading={saving}
+              className="w-full sm:w-auto"
+            >
               {isEdit ? "Guardar cambios" : "Publicar oferta"}
             </Button>
           )}
@@ -615,12 +514,11 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                   Configura tu horario antes de publicar
                 </p>
                 <p className="mt-1 text-xs leading-relaxed text-amber-800/90 dark:text-amber-200/80">
-                  Necesitamos tu hora de apertura y cierre para que tus clientes sepan cuándo pasar a
-                  recoger. Es un paso de un minuto y evita ofertas sin vigencia clara.
+                  Necesitamos tu horario para que tus clientes sepan cuándo recoger.
                 </p>
                 <Link to="/app/ajustes" className="mt-3 inline-block">
                   <Button type="button" size="sm" className="gap-1.5">
-                    Configurar horario en Ajustes
+                    Configurar horario
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
                 </Link>
@@ -679,10 +577,10 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                       <ImagePlus className="h-7 w-7" />
                     </span>
                     <span className="font-display text-sm font-semibold text-stone-800 dark:text-stone-100">
-                      Toma o sube una foto de tu producto
+                      Toma o sube una foto
                     </span>
-                    <span className="max-w-xs text-xs leading-relaxed text-stone-500 dark:text-stone-400">
-                      Una foto clara ayuda a que la IA entienda qué vendes y arme el borrador por ti.
+                    <span className="text-xs text-stone-500 dark:text-stone-400">
+                      Una foto clara ayuda a la IA.
                     </span>
                   </span>
                 )}
@@ -693,35 +591,34 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                 )}
               </button>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 p-2.5 dark:border-stone-700">
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    className="gap-1.5"
-                    onClick={() => cameraRef.current?.click()}
-                    disabled={uploading}
-                  >
-                    <Camera className="h-3.5 w-3.5" /> Tomar foto
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5"
-                    onClick={() => fileRef.current?.click()}
-                    disabled={uploading}
-                  >
-                    <ImagePlus className="h-3.5 w-3.5" /> Subir
-                  </Button>
-                </div>
+              <div className="flex flex-wrap items-center gap-2 border-t border-stone-200 p-2.5 dark:border-stone-700">
+                <Button
+                  type="button"
+                  variant={displayImage ? "outline" : "primary"}
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => cameraRef.current?.click()}
+                  disabled={uploading}
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  {displayImage ? "Cambiar foto" : "Tomar foto"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={uploading}
+                >
+                  <ImagePlus className="h-3.5 w-3.5" /> Subir de galería
+                </Button>
                 {displayImage && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="gap-1 text-rose-600 dark:text-rose-400"
+                    className="ml-auto gap-1 text-rose-600 dark:text-rose-400"
                     disabled={uploading}
                     onClick={() => {
                       setImageUrl(null);
@@ -735,92 +632,55 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
               </div>
             </div>
             <p className="text-[11px] text-stone-500 dark:text-stone-400">
-              La foto es lo primero que ve el cliente en el flyer. JPG, PNG o WebP · máximo 5 MB.
+              JPG, PNG o WebP · máximo 5 MB.
             </p>
 
             <Field
-              label="Nota o dictado (opcional)"
+              label="Nota rápida para la IA (opcional)"
               htmlFor="ai_prompt"
-              hint="Ej. Son 6 piezas, las doy a mitad de precio. Puedes escribirlo o dictarlo con el micrófono."
             >
-              <div className="flex gap-2">
-                <Input
-                  id="ai_prompt"
-                  value={aiPrompt}
-                  onChange={(event) => setAiPrompt(event.target.value)}
-                  placeholder="Ej. Son 6 piezas, las doy a mitad de precio"
-                  maxLength={300}
-                  disabled={generatingDraft}
-                  className="bg-white dark:bg-stone-950"
-                  enterKeyHint="done"
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") event.preventDefault();
-                  }}
-                />
-                {speechSupported && (
-                  <Button
-                    type="button"
-                    variant={listening ? "danger" : "outline"}
-                    className={cn("shrink-0 gap-2", listening && "animate-pulse")}
-                    onClick={toggleDictation}
-                    disabled={generatingDraft || uploading}
-                    aria-label={listening ? "Detener dictado" : "Dictar la oferta con voz"}
-                    aria-pressed={listening}
-                    title={listening ? "Detener dictado" : "Dictar con voz"}
-                  >
-                    {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                    <span className="hidden sm:inline">{listening ? "Detener" : "Dictar"}</span>
-                  </Button>
-                )}
-              </div>
+              <Input
+                id="ai_prompt"
+                value={aiPrompt}
+                onChange={(event) => setAiPrompt(event.target.value)}
+                placeholder="Ej. Charola de 6 piezas, normalmente cuesta $90"
+                maxLength={140}
+                disabled={generatingDraft}
+                className="h-12 bg-white dark:bg-stone-950"
+                enterKeyHint="done"
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.preventDefault();
+                }}
+              />
             </Field>
-
-            {listening && (
-              <p className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-500" />
-                </span>
-                Escuchando… vuelve a tocar el micrófono para analizar con IA.
-              </p>
-            )}
 
             <div className="space-y-2">
               <Button
                 type="button"
                 size="lg"
                 className="h-12 w-full gap-2"
-                onClick={() => {
-                  if (listening) stopDictation(true);
-                  else void generateDraft();
-                }}
+                onClick={() => void generateDraft()}
                 loading={generatingDraft}
-                disabled={
-                  business?.is_demo ||
-                  uploading ||
-                  generatingDraft ||
-                  (!imageFile && !aiPrompt.trim())
-                }
+                disabled={business?.is_demo || uploading || generatingDraft || !canGenerate}
               >
                 {!generatingDraft && <Sparkles className="h-4 w-4" />}
-                {generatingDraft
-                  ? "Analizando producto con IA..."
-                  : "Analizar foto con IA y continuar"}
+                {generatingDraft ? "Analizando..." : "Autocompletar con IA"}
+                {!generatingDraft && <ArrowRight className="h-4 w-4" />}
               </Button>
               {business?.is_demo && (
                 <p className="text-center text-[11px] text-stone-500 dark:text-stone-400">
-                  La IA está desactivada en la cuenta demo. Puedes continuar manualmente.
+                  La IA está desactivada en la cuenta demo.
                 </p>
               )}
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="w-full"
+                className="w-full gap-1.5"
                 onClick={() => setStep(2)}
-                disabled={generatingDraft}
+                disabled={generatingDraft || uploading}
               >
-                Continuar sin IA (llenar manual)
+                Llenar sin foto <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </div>
           </div>
@@ -833,26 +693,27 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
               onClick={() => setStep(1)}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 transition hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> Volver a foto / IA
+              <ArrowLeft className="h-3.5 w-3.5" /> Volver a la foto
             </button>
 
             <Field
-              label="¿Qué producto o paquete vas a ofrecer?"
+              label="Nombre de la oferta"
               htmlFor="title"
               error={errors.title?.message}
-              hint="Usa un nombre claro que tus vecinos reconozcan rápido. Ej: Charola de 6 conchas recién horneadas"
+              hint="Ej. Charola de 6 conchas"
               required
             >
               <Input
                 id="title"
                 placeholder="Charola de 6 conchas recién horneadas"
+                className="h-12"
                 {...register("title")}
                 maxLength={140}
               />
             </Field>
 
             <Field label="Categoría" htmlFor="category" error={errors.category?.message} required>
-              <Select id="category" {...register("category")}>
+              <Select id="category" className="h-12" {...register("category")}>
                 {CATEGORIES.map((category) => (
                   <option key={category} value={category}>
                     {category}
@@ -863,10 +724,10 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
 
             <div className="grid gap-3 sm:grid-cols-2">
               <Field
-                label="Precio normal en tu mostrador ($ MXN)"
+                label="Precio normal ($ MXN)"
                 htmlFor="original_price"
                 error={errors.original_price?.message}
-                hint="Lo que cuesta este producto normalmente sin descuento"
+                hint="Sin descuento."
                 required
               >
                 <Input
@@ -875,16 +736,17 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                   min={0}
                   step="0.01"
                   inputMode="decimal"
-                  placeholder="70.00"
+                  placeholder="90"
+                  className="h-12"
                   maxLength={12}
                   {...register("original_price")}
                 />
               </Field>
               <Field
-                label="Precio especial baaUx hoy ($ MXN)"
+                label="Precio de oferta ($ MXN)"
                 htmlFor="price"
                 error={errors.price?.message}
-                hint="Debe ser menor al precio normal (recomendamos 30% a 50% menos)"
+                hint="Lo que pagará el cliente."
                 required
               >
                 <Input
@@ -893,10 +755,35 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                   min={0}
                   step="0.01"
                   inputMode="decimal"
-                  placeholder="45.00"
+                  placeholder="45"
+                  className="h-12"
                   maxLength={12}
                   {...register("price")}
                 />
+                {discountPresets.length > 0 && (
+                  <div className="mt-2 grid grid-cols-3 gap-1.5">
+                    {discountPresets.map((preset) => (
+                      <button
+                        key={preset.percent}
+                        type="button"
+                        onClick={() =>
+                          setValue("price", String(preset.cents / 100), {
+                            shouldValidate: true,
+                            shouldDirty: true,
+                          })
+                        }
+                        className={cn(
+                          "flex h-10 items-center justify-center whitespace-nowrap rounded-xl border px-1 text-[11px] font-semibold transition",
+                          preset.active
+                            ? "border-brand-600 bg-brand-600 text-white dark:border-brand-500 dark:bg-brand-500 dark:text-brand-950"
+                            : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200",
+                        )}
+                      >
+                        -{preset.percent}% ({money(preset.cents)})
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {savingsCents > 0 && (
                   <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-200/80 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/20">
                     <Check className="h-3 w-3" />
@@ -907,107 +794,99 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
             </div>
 
             <Field
-              label="¿Cuántas unidades apartas para vender por baaUx?"
+              label="Cantidad disponible"
               htmlFor="stock"
               error={errors.stock?.message}
-              hint="Publica solo una parte de tu inventario; deja el resto libre para venta directa en vitrina"
+              hint="Solo lo que apartas para baaUx."
               required
             >
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {[3, 5, 10, 20].map((amount) => (
                   <button
                     key={amount}
                     type="button"
                     onClick={() => setValue("stock", String(amount), { shouldValidate: true })}
-                    className={cn("chip", Number(stockValue) === amount && "chip-active")}
+                    className={quickChipClass(Number(stockValue) === amount)}
                   >
                     {amount}
                   </button>
                 ))}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const input = document.getElementById("stock");
-                    if (input instanceof HTMLInputElement) {
-                      input.focus();
-                      input.select();
-                    }
-                  }}
-                  className="chip"
-                >
-                  Otro
-                </button>
+                <Input
+                  id="stock"
+                  type="number"
+                  min={1}
+                  inputMode="numeric"
+                  className="h-12 w-24"
+                  maxLength={180}
+                  {...register("stock")}
+                />
               </div>
-              <Input
-                id="stock"
-                type="number"
-                min={1}
-                inputMode="numeric"
-                className="mt-2"
-                maxLength={180}
-                {...register("stock")}
-              />
             </Field>
 
             <Field
-              label="¿Hasta qué hora pueden pasar a recogerlo?"
-              htmlFor="expires_at"
+              label="Hora límite de recogida"
+              htmlFor={showCustomExpiry ? "expires_at" : undefined}
               error={errors.expires_at?.message}
-              hint="Los clientes tienen 1 hora para recoger dentro de tu horario de atención"
+              hint="Hasta cuándo pueden recoger."
               required
             >
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => chooseExpiry(twoHourTime, twoHourDay)}
-                  className={cn("chip", isExpiryChoice(twoHourTime, twoHourDay) && "chip-active")}
+                  className={quickChipClass(isExpiryChoice(twoHourTime, twoHourDay))}
                 >
                   En 2 h
                 </button>
                 <button
                   type="button"
-                  onClick={() => chooseExpiry("18:00", "today")}
-                  className={cn("chip", isExpiryChoice("18:00", "today") && "chip-active")}
-                >
-                  6:00 PM
-                </button>
-                <button
-                  type="button"
-                  onClick={() => chooseExpiry("20:00", "today")}
-                  className={cn("chip", isExpiryChoice("20:00", "today") && "chip-active")}
-                >
-                  8:00 PM
-                </button>
-                <button
-                  type="button"
-                  onClick={() => chooseExpiry(business?.closes_at ?? "21:00", "today")}
-                  className={cn(
-                    "chip",
-                    isExpiryChoice(business?.closes_at ?? "21:00", "today") && "chip-active",
-                  )}
+                  onClick={() => chooseExpiry(closingTime, "today")}
+                  className={quickChipClass(isExpiryChoice(closingTime, "today"))}
                 >
                   Al cierre
                 </button>
                 <button
                   type="button"
-                  onClick={() => chooseExpiry(business?.closes_at ?? "21:00", "tomorrow")}
-                  className={cn(
-                    "chip",
-                    isExpiryChoice(business?.closes_at ?? "21:00", "tomorrow") && "chip-active",
-                  )}
+                  onClick={() => chooseExpiry(closingTime, "tomorrow")}
+                  className={quickChipClass(isExpiryChoice(closingTime, "tomorrow"))}
                 >
                   Mañana al cierre
                 </button>
+                {!showCustomExpiry && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomExpiry(true)}
+                    className="inline-flex h-11 items-center rounded-xl px-2 text-xs font-semibold text-brand-700 transition hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300"
+                  >
+                    Elegir otra hora
+                  </button>
+                )}
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Input
-                  id="expires_at"
-                  type="time"
-                  className="min-w-[120px] flex-1"
-                  {...register("expires_at")}
-                />
-              </div>
-              <p className="mt-1 text-[11px] font-medium text-stone-500 dark:text-stone-400">
+              {showCustomExpiry && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Input
+                    id="expires_at"
+                    type="time"
+                    className="h-12 w-36"
+                    {...register("expires_at")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setValue("expires_day", "today", { shouldValidate: true })}
+                    className={quickChipClass(expiresDay === "today")}
+                  >
+                    Hoy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setValue("expires_day", "tomorrow", { shouldValidate: true })}
+                    className={quickChipClass(expiresDay === "tomorrow")}
+                  >
+                    Mañana
+                  </button>
+                </div>
+              )}
+              <p className="mt-2 text-xs font-medium text-stone-500 dark:text-stone-400">
                 Vence {expiresDay === "tomorrow" ? "mañana" : "hoy"} a las {expiresTime || "—"}.
               </p>
             </Field>
@@ -1015,7 +894,7 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
             <details className="group rounded-2xl border border-stone-200 dark:border-stone-700">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
                 <span className="text-sm font-semibold text-stone-700 dark:text-stone-200">
-                  Opciones avanzadas (descripción opcional, sucursal, forma de pago)
+                  Más opciones (descripción, sucursal, pago y notas)
                 </span>
                 <ChevronDown className="h-4 w-4 shrink-0 text-stone-400 transition group-open:rotate-180" />
               </summary>
@@ -1024,11 +903,11 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                   label="Descripción (opcional)"
                   htmlFor="description"
                   error={errors.description?.message}
-                  hint="Cuenta qué incluye, por qué está en oferta o para qué sirve."
+                  hint="Qué incluye o por qué está en oferta."
                 >
                   <Textarea
                     id="description"
-                    placeholder="Qué incluye, por qué está en oferta, para qué sirve…"
+                    placeholder="Qué incluye, por qué está en oferta…"
                     maxLength={1000}
                     {...register("description")}
                   />
@@ -1037,9 +916,9 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                 <Field
                   label="Sucursal"
                   htmlFor="branch_id"
-                  hint="Si no eliges, se usa la sucursal principal."
+                  hint="Si no eliges, usamos la principal."
                 >
-                  <Select id="branch_id" {...register("branch_id")}>
+                  <Select id="branch_id" className="h-12" {...register("branch_id")}>
                     <option value="">Sucursal principal</option>
                     {branches.map((branch) => (
                       <option key={branch.id} value={branch.id}>
@@ -1056,7 +935,7 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                     error={errors.payment_mode?.message}
                     required
                   >
-                    <Select id="payment_mode" {...register("payment_mode")}>
+                    <Select id="payment_mode" className="h-12" {...register("payment_mode")}>
                       <option value="in_store">Pago en tienda</option>
                       <option value="prepaid">Pago anticipado (próximamente)</option>
                     </Select>
@@ -1072,6 +951,7 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                       type="number"
                       min={0}
                       inputMode="numeric"
+                      className="h-12"
                       maxLength={180}
                       {...register("max_per_customer")}
                     />
@@ -1082,11 +962,11 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                   label="Indicaciones para recoger"
                   htmlFor="pickup_note"
                   error={errors.pickup_note?.message}
-                  hint="Horario o punto de entrega dentro de la tienda."
+                  hint="Horario o punto de entrega."
                 >
                   <Input
                     id="pickup_note"
-                    placeholder="Recoge hoy de 9:00 a 19:00 en el mostrador principal."
+                    placeholder="Recoge hoy de 9:00 a 19:00 en el mostrador."
                     maxLength={255}
                     {...register("pickup_note")}
                   />
