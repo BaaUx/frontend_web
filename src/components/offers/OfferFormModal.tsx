@@ -19,7 +19,6 @@ import {
   ChevronDown,
   ImagePlus,
   Loader2,
-  Sparkles,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -111,26 +110,6 @@ function dayValueForDate(value: string): ExpiryDay {
   return target.toDateString() === tomorrow.toDateString() ? "tomorrow" : "today";
 }
 
-function resolveDraftExpiry(value: string): string | null {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-
-  const timeMatch = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(trimmed);
-  if (timeMatch) {
-    const hours = Number(timeMatch[1]);
-    const minutes = Number(timeMatch[2]);
-    if (hours > 23 || minutes > 59) return null;
-    const candidate = new Date();
-    candidate.setHours(hours, minutes, 0, 0);
-    return candidate.getTime() > Date.now() ? toTimeValue(candidate) : null;
-  }
-
-  const parsed = new Date(trimmed);
-  if (Number.isNaN(parsed.getTime())) return null;
-  if (parsed.toDateString() !== new Date().toDateString() || parsed.getTime() <= Date.now()) return null;
-  return toTimeValue(parsed);
-}
-
 function parseCents(value: string): number {
   const amount = Number(value);
   return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : 0;
@@ -147,7 +126,7 @@ function quickChipClass(active: boolean): string {
 
 const formSteps: { id: FormStep; label: string }[] = [
   { id: 1, label: "Paso 1: Foto" },
-  { id: 2, label: "Paso 2: Precio y publicación" },
+  { id: 2, label: "Paso 2: Datos de la oferta" },
 ];
 
 const DISCOUNT_PRESETS = [30, 40, 50] as const;
@@ -210,16 +189,12 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
   const [uploading, setUploading] = useState(false);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [aiPrompt, setAiPrompt] = useState("");
-  const [generatingDraft, setGeneratingDraft] = useState(false);
   const [step, setStep] = useState<FormStep>(1);
   const [showCustomExpiry, setShowCustomExpiry] = useState(false);
   const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<string | null>(null);
-  const aiRequestRef = useRef(0);
 
   const initialExpiry = defaultExpiry(business?.closes_at);
 
@@ -256,18 +231,11 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
   }, []);
 
   useEffect(() => {
-    aiRequestRef.current += 1;
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     previewRef.current = null;
     setPreviewUrl(null);
     setShowCustomExpiry(false);
-    if (!open) {
-      setGeneratingDraft(false);
-      return;
-    }
-    setImageFile(null);
-    setAiPrompt("");
-    setGeneratingDraft(false);
+    if (!open) return;
     setStep(offer ? 2 : 1);
     branchService.list().then((list) => setBranches(list)).catch(() => setBranches([]));
     if (offer) {
@@ -331,7 +299,6 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
       updatePreview(prepared);
       const result = await uploadsService.image(prepared);
       setImageUrl(result.url);
-      setImageFile(prepared);
       toast.success("Imagen lista");
     } catch (error) {
       updatePreview(null);
@@ -354,7 +321,6 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
   const originalPriceCents = parseCents(originalPriceValue);
   const savingsCents = originalPriceCents > priceCents ? originalPriceCents - priceCents : 0;
   const savingsPct = savingsCents > 0 ? Math.round((savingsCents / originalPriceCents) * 100) : 0;
-  const canGenerate = Boolean(imageFile || aiPrompt.trim());
   const discountPresets =
     originalPriceCents > 0
       ? DISCOUNT_PRESETS.map((percent) => {
@@ -378,50 +344,6 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
 
   const isExpiryChoice = (time: string, day: ExpiryDay) =>
     expiresTime === time && expiresDay === day;
-
-  const generateDraft = async () => {
-    if (generatingDraft) return;
-    if (business?.is_demo) {
-      toast.error("La IA está desactivada en la cuenta demo.");
-      return;
-    }
-    if (scheduleBlocked) {
-      toast.error("Configura tu horario de atención antes de publicar ofertas.");
-      return;
-    }
-    const prompt = aiPrompt.trim();
-    if (!prompt && !imageFile) {
-      toast.error("Escribe una nota o sube una foto para generar el borrador.");
-      return;
-    }
-
-    const requestId = ++aiRequestRef.current;
-    setGeneratingDraft(true);
-    try {
-      // `imageFile` ya viene comprimido a JPEG por `handleFile`.
-      const image = imageFile ?? undefined;
-      const draft = await offersService.aiDraft({ prompt: prompt || undefined, image });
-      if (requestId !== aiRequestRef.current) return;
-      setValue("title", draft.title, { shouldValidate: true });
-      if (draft.description?.trim()) {
-        setValue("description", draft.description.trim(), { shouldValidate: true });
-      }
-      setValue("price", (draft.price_cents / 100).toString(), { shouldValidate: true });
-      setValue("original_price", (draft.original_price_cents / 100).toString(), { shouldValidate: true });
-      setValue("stock", String(draft.stock), { shouldValidate: true });
-      const expiry = resolveDraftExpiry(draft.expires_time_local);
-      if (expiry) {
-        setValue("expires_at", expiry, { shouldValidate: true });
-        setValue("expires_day", "today", { shouldValidate: true });
-      }
-      toast.success("Borrador listo. Revisa y publica.");
-      setStep(2);
-    } catch (error) {
-      if (requestId === aiRequestRef.current) toast.error(errorMessage(error));
-    } finally {
-      if (requestId === aiRequestRef.current) setGeneratingDraft(false);
-    }
-  };
 
   const onSubmit = async (values: FormValues) => {
     if (scheduleBlocked) {
@@ -580,7 +502,7 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                       Toma o sube una foto
                     </span>
                     <span className="text-xs text-stone-500 dark:text-stone-400">
-                      Una foto clara ayuda a la IA.
+                      Una foto clara ayuda a que tus clientes la reconozcan.
                     </span>
                   </span>
                 )}
@@ -622,7 +544,6 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                     disabled={uploading}
                     onClick={() => {
                       setImageUrl(null);
-                      setImageFile(null);
                       updatePreview(null);
                     }}
                   >
@@ -635,42 +556,16 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
               JPG, PNG o WebP · máximo 5 MB.
             </p>
 
-            <Field
-              label="Nota rápida para la IA (opcional)"
-              htmlFor="ai_prompt"
-            >
-              <Input
-                id="ai_prompt"
-                value={aiPrompt}
-                onChange={(event) => setAiPrompt(event.target.value)}
-                placeholder="Ej. Charola de 6 piezas, normalmente cuesta $90"
-                maxLength={140}
-                disabled={generatingDraft}
-                className="h-12 bg-white dark:bg-stone-950"
-                enterKeyHint="done"
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") event.preventDefault();
-                }}
-              />
-            </Field>
-
             <div className="space-y-2">
-              <Button
-                type="button"
-                size="lg"
-                className="h-12 w-full gap-2"
-                onClick={() => void generateDraft()}
-                loading={generatingDraft}
-                disabled={business?.is_demo || uploading || generatingDraft || !canGenerate}
-              >
-                {!generatingDraft && <Sparkles className="h-4 w-4" />}
-                {generatingDraft ? "Analizando..." : "Autocompletar con IA"}
-                {!generatingDraft && <ArrowRight className="h-4 w-4" />}
-              </Button>
-              {business?.is_demo && (
-                <p className="text-center text-[11px] text-stone-500 dark:text-stone-400">
-                  La IA está desactivada en la cuenta demo.
-                </p>
+              {imageUrl && !uploading && (
+                <Button
+                  type="button"
+                  size="lg"
+                  className="h-12 w-full gap-2"
+                  onClick={() => setStep(2)}
+                >
+                  Continuar a los datos <ArrowRight className="h-4 w-4" />
+                </Button>
               )}
               <Button
                 type="button"
@@ -678,9 +573,9 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
                 size="sm"
                 className="w-full gap-1.5"
                 onClick={() => setStep(2)}
-                disabled={generatingDraft || uploading}
+                disabled={uploading}
               >
-                Llenar sin foto <ArrowRight className="h-3.5 w-3.5" />
+                Continuar sin foto <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </div>
           </div>
