@@ -49,9 +49,13 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
   const maxQuantity = Math.max(1, Math.min(customerCap, offer.available_units));
   const unavailable = offer.status !== "active" || offer.available_units <= 0 || countdown.expired;
   const canRedeem = Boolean(offer.redeem_enabled && (offer.redeem_points_cost ?? 0) > 0);
-  const activeReservations = reservations.filter(
-    (reservation) => reservation.status === "pending" || reservation.status === "confirmed",
-  ).length;
+  const nowMs = Date.now();
+  const activeReservations = reservations.filter((reservation) => {
+    if (reservation.status !== "confirmed") return false;
+    if (!reservation.expires_at) return true;
+    const expiresMs = new Date(reservation.expires_at).getTime();
+    return Number.isFinite(expiresMs) && expiresMs > nowMs;
+  }).length;
   const atActiveLimit = activeReservations >= RESERVATION_RULES.maxActiveReservations;
 
   const { register, handleSubmit, formState: { errors }, reset, setValue, watch } = useForm<ReservationValues>({

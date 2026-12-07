@@ -11,9 +11,11 @@ import {
   formatBusinessHours,
   getBusinessHoursStatus,
   PICKUP_TOLERANCE_TEXT,
+  RESERVATION_RULES,
 } from "@/lib/business-hours";
 import { formatDateTime, mapsLink, money, resolveMediaUrl, whatsappLink } from "@/lib/utils";
 import { publicService } from "@/services/public.service";
+import { QRCodeSVG } from "qrcode.react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -145,6 +147,13 @@ export function ReservationPage() {
   const total = reservation.amount_due_cents ?? Math.max(subtotal - discount, 0);
   const hours = getBusinessHoursStatus(reservation.business.opens_at, reservation.business.closes_at);
   const schedule = formatBusinessHours(reservation.business.opens_at, reservation.business.closes_at);
+  const deadlineMs = deadline ? new Date(deadline).getTime() : Number.NaN;
+  const hasDeadline = Number.isFinite(deadlineMs);
+  const withinTolerance =
+    !hasDeadline ||
+    Date.now() <= deadlineMs + RESERVATION_RULES.pickupToleranceMinutes * 60_000;
+  const showQr =
+    reservation.status === "confirmed" || (reservation.status === "expired" && withinTolerance);
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-8 sm:px-6 sm:py-10 lg:py-12">
@@ -249,6 +258,41 @@ export function ReservationPage() {
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {showQr && (
+          <div className="border-b border-stone-100 p-5 text-center dark:border-stone-800">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-700 dark:text-brand-400">
+              Muestra este código al comercio
+            </p>
+            <div className="mt-3 flex justify-center">
+              <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200">
+                <QRCodeSVG value={reservation.public_code} size={192} level="M" />
+              </div>
+            </div>
+            <div className="mt-3 flex items-center justify-center gap-2">
+              <span className="font-display text-2xl font-extrabold tracking-[0.18em] text-stone-900 dark:text-white">
+                {reservation.public_code}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard.writeText(reservation.public_code);
+                  toast.success("Código copiado");
+                }}
+                className="rounded p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-200"
+                aria-label="Copiar código"
+              >
+                <Copy className="h-4 w-4" />
+              </button>
+            </div>
+            {reservation.status === "expired" && (
+              <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                <Clock3 className="h-3.5 w-3.5" />
+                Dentro de los {RESERVATION_RULES.pickupToleranceMinutes} min de tolerancia: aún puedes recogerlo.
+              </p>
+            )}
           </div>
         )}
 

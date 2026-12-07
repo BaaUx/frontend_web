@@ -142,6 +142,13 @@ export function ValidatePage() {
   };
 
   const selected = confirmTarget;
+  const selectedSubtotal = selected
+    ? (selected.subtotal_cents ?? selected.offer.price_cents * selected.quantity)
+    : 0;
+  const selectedDiscount = selected?.redeem_discount_cents ?? 0;
+  const selectedAmount = selected
+    ? (selected.amount_due_cents ?? Math.max(selectedSubtotal - selectedDiscount, 0))
+    : 0;
 
   return (
     <>
@@ -232,9 +239,25 @@ export function ValidatePage() {
                         {showExpired && <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400"><XCircle className="h-3.5 w-3.5" /> Apartado vencido</p>}
                         {inTolerance && <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400"><Clock3 className="h-3.5 w-3.5" /> Dentro de los {RESERVATION_RULES.pickupToleranceMinutes} min de tolerancia: aún puedes confirmar la entrega.</p>}
                         {canPickup && (
-                          <div className="mt-4">
-                            <Button className="gap-1.5" onClick={() => setConfirmTarget(r)}><PackageCheck className="h-4 w-4" /> Confirmar entrega</Button>
-                          </div>
+                          <>
+                            <div className="mt-4 rounded-xl border-2 border-amber-500 bg-amber-50 p-3 text-amber-950 dark:border-amber-400/70 dark:bg-amber-500/15 dark:text-amber-100">
+                              <p className="font-display text-sm font-extrabold tracking-tight">
+                                ⚠️ COBRA EN MOSTRADOR ANTES DE ENTREGAR
+                              </p>
+                              <p className="mt-1 text-base font-bold tabular-nums">
+                                Total a cobrar al cliente: {money(amountDue)} MXN
+                              </p>
+                              <p className="mt-0.5 text-xs font-medium tabular-nums">
+                                {r.quantity} × {money(r.offer.price_cents)} = {money(subtotal)}
+                                {discount > 0 ? ` · desc. −${money(discount)}` : ""}
+                              </p>
+                            </div>
+                            <div className="mt-3">
+                              <Button className="gap-1.5" onClick={() => setConfirmTarget(r)}>
+                                <PackageCheck className="h-4 w-4" /> Confirmar cobro ({money(amountDue)}) y entrega
+                              </Button>
+                            </div>
+                          </>
                         )}
                       </div>
                     </div>
@@ -252,9 +275,17 @@ export function ValidatePage() {
             <div className="flex items-center gap-2 text-brand-700 dark:text-brand-400"><ShieldCheck className="h-5 w-5" /><span className="text-sm font-semibold">Confirmar antes de entregar</span></div>
             <h2 className="mt-2 font-display text-lg font-bold">¿Confirmar recogida?</h2>
             <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">Vas a marcar como recogido el apartado <span className="font-mono font-semibold">{selected.public_code}</span> de <strong>{selected.customer_name}</strong> ({selected.quantity} ud. de {selected.offer.title}). Esta acción descuenta stock y acredita puntos.</p>
+            <div className="mt-4 rounded-xl border-2 border-amber-500 bg-amber-50 p-3 text-amber-950 dark:border-amber-400/70 dark:bg-amber-500/15 dark:text-amber-100">
+              <p className="font-display text-sm font-extrabold tracking-tight">⚠️ COBRA EN MOSTRADOR ANTES DE ENTREGAR</p>
+              <p className="mt-1 text-base font-bold tabular-nums">Total a cobrar al cliente: {money(selectedAmount)} MXN</p>
+              <p className="mt-0.5 text-xs font-medium tabular-nums">
+                {selected.quantity} × {money(selected.offer.price_cents)} = {money(selectedSubtotal)}
+                {selectedDiscount > 0 ? ` · desc. −${money(selectedDiscount)}` : ""}
+              </p>
+            </div>
             <div className="mt-5 flex gap-2">
               <Button variant="outline" className="flex-1 rounded-full" onClick={() => setConfirmTarget(null)}>Volver</Button>
-              <Button className="flex-1 rounded-full" loading={confirming === selected.public_code} onClick={() => void confirmPickup(selected)}>Sí, confirmar entrega</Button>
+              <Button className="flex-1 rounded-full" loading={confirming === selected.public_code} onClick={() => void confirmPickup(selected)}>Confirmar cobro ({money(selectedAmount)}) y entrega</Button>
             </div>
           </div>
         </div>
