@@ -68,6 +68,8 @@ export function OffersPage() {
   const [confirming, setConfirming] = useState(false);
   const [discountingId, setDiscountingId] = useState<number | null>(null);
   const [quickPausingId, setQuickPausingId] = useState<number | null>(null);
+  const [highlightedOfferId, setHighlightedOfferId] = useState<number | null>(null);
+  const [pinnedOffer, setPinnedOffer] = useState<Offer | null>(null);
   const discountLockRef = useRef(false);
   const quickPauseLockRef = useRef(false);
 
@@ -77,13 +79,16 @@ export function OffersPage() {
     [status, debouncedSearch, page],
   );
 
-  // El dashboard enlaza aquí con `?oferta=<id>` para abrir el detalle interno
-  // sin mandar al comerciante al storefront público (donde una oferta vencida
-  // o agotada respondería “ya no está disponible”).
+  // El dashboard enlaza aquí con `?oferta=<id>` para resaltar la oferta dentro
+  // del panel. No abrimos el modal de edición: el comerciante decide qué hacer.
   const focusOfferId = searchParams.get("oferta");
   const focusHandledRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!focusOfferId || focusHandledRef.current === focusOfferId) return;
+    if (!focusOfferId) {
+      focusHandledRef.current = null;
+      return;
+    }
+    if (focusHandledRef.current === focusOfferId) return;
     focusHandledRef.current = focusOfferId;
 
     const clearFocusParam = () => {
@@ -92,12 +97,16 @@ export function OffersPage() {
       setSearchParams(next, { replace: true });
     };
 
+    const focus = (offer: Offer) => {
+      setPinnedOffer(offer);
+      setHighlightedOfferId(offer.id);
+    };
+
     const local = query.data?.items.find(
       (offer) => String(offer.id) === focusOfferId || offer.public_id === focusOfferId,
     );
     if (local) {
-      setEditing(local);
-      setFormOpen(true);
+      focus(local);
       clearFocusParam();
       return;
     }
@@ -111,13 +120,24 @@ export function OffersPage() {
 
     offersService
       .get(numericId)
-      .then((offer) => {
-        setEditing(offer);
-        setFormOpen(true);
-      })
+      .then(focus)
       .catch((error) => toast.error(errorMessage(error)))
       .finally(clearFocusParam);
   }, [focusOfferId, query.data, searchParams, setSearchParams]);
+
+  // Desplazamiento y resaltado temporal hacia la fila/tarjeta enfocada.
+  useEffect(() => {
+    if (highlightedOfferId === null) return;
+    const nodes = document.querySelectorAll(`[data-offer-id="${highlightedOfferId}"]`);
+    const target = Array.from(nodes).find((node) => node.getClientRects().length > 0);
+    target?.scrollIntoView({ behavior: "smooth", block: "center" });
+
+    const timer = window.setTimeout(() => {
+      setHighlightedOfferId(null);
+      setPinnedOffer(null);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [highlightedOfferId]);
 
   useEffect(() => {
     if (searchParams.get("nueva") === "1") {
@@ -213,6 +233,17 @@ export function OffersPage() {
       setQuickPausingId(null);
     }
   };
+
+  const showInactiveNotice = (offer: Offer) => {
+    setHighlightedOfferId(offer.id);
+    toast.info("Esta oferta ya no está activa en la tienda pública");
+  };
+
+  const visibleOffers = query.data
+    ? pinnedOffer && !query.data.items.some((offer) => offer.id === pinnedOffer.id)
+      ? [pinnedOffer, ...query.data.items]
+      : query.data.items
+    : [];
 
   const hasFilters = Boolean(debouncedSearch || status);
 
@@ -319,7 +350,7 @@ export function OffersPage() {
           <>
             <div className="surface overflow-hidden lg:overflow-visible">
               <OffersTable
-                offers={query.data.items}
+                offers={visibleOffers}
                 onEdit={openEdit}
                 onFlyer={setFlyerOffer}
                 onShare={(offer) => void shareOffer(offer)}
@@ -328,13 +359,15 @@ export function OffersPage() {
                 onActivate={(offer) => setConfirm({ offer, action: "activate" })}
                 onClose={(offer) => setConfirm({ offer, action: "close" })}
                 onQuickPause={(offer) => void quickPause(offer)}
+                onInactiveLink={showInactiveNotice}
                 canDiscount={!business?.is_demo}
                 canQuickPause={!business?.is_demo}
                 discountingId={discountingId}
                 quickPausingId={quickPausingId}
+                highlightedId={highlightedOfferId}
               />
               <OffersCards
-                offers={query.data.items}
+                offers={visibleOffers}
                 onEdit={openEdit}
                 onFlyer={setFlyerOffer}
                 onShare={(offer) => void shareOffer(offer)}
@@ -343,10 +376,12 @@ export function OffersPage() {
                 onActivate={(offer) => setConfirm({ offer, action: "activate" })}
                 onClose={(offer) => setConfirm({ offer, action: "close" })}
                 onQuickPause={(offer) => void quickPause(offer)}
+                onInactiveLink={showInactiveNotice}
                 canDiscount={!business?.is_demo}
                 canQuickPause={!business?.is_demo}
                 discountingId={discountingId}
                 quickPausingId={quickPausingId}
+                highlightedId={highlightedOfferId}
               />
             </div>
             <Pagination

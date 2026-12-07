@@ -7,7 +7,7 @@ interface ApiState<T> {
   error: string | null;
 }
 
-export function useApi<T>(loader: () => Promise<T>, deps: unknown[] = []) {
+export function useApi<T>(loader: () => Promise<T> | null, deps: unknown[] = []) {
   const [state, setState] = useState<ApiState<T>>({ data: null, loading: true, error: null });
   const [version, setVersion] = useState(0);
   const loaderRef = useRef(loader);
@@ -16,8 +16,15 @@ export function useApi<T>(loader: () => Promise<T>, deps: unknown[] = []) {
   useEffect(() => {
     let active = true;
     setState((current) => ({ ...current, loading: true, error: null }));
-    loaderRef
-      .current()
+    const request = loaderRef.current();
+    if (!request) {
+      // `null` pausa la consulta: las dependencias volverán a disparar el efecto
+      // cuando la condición previa (por ejemplo, la carga de sesión) termine.
+      return () => {
+        active = false;
+      };
+    }
+    request
       .then((data) => {
         if (active) setState({ data, loading: false, error: null });
       })

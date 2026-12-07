@@ -40,10 +40,12 @@ interface OffersTableProps {
   onActivate: (offer: Offer) => void;
   onClose: (offer: Offer) => void;
   onQuickPause: (offer: Offer) => void;
+  onInactiveLink: (offer: Offer) => void;
   canDiscount: boolean;
   canQuickPause: boolean;
   discountingId: number | null;
   quickPausingId: number | null;
+  highlightedId: number | null;
 }
 
 const actions: Array<{ key: OfferActionKey; label: string; icon: LucideIcon }> = [
@@ -70,10 +72,12 @@ export function OffersTable({
   onActivate,
   onClose,
   onQuickPause,
+  onInactiveLink,
   canDiscount,
   canQuickPause,
   discountingId,
   quickPausingId,
+  highlightedId,
 }: OffersTableProps) {
   const handlers: Record<OfferActionKey, (offer: Offer) => void> = {
     edit: onEdit,
@@ -109,11 +113,18 @@ export function OffersTable({
             });
             const discountDisabled = isDiscountDisabled(offer, canDiscount, discountingId);
             const discountBusy = discountingId === offer.id;
+            const isPubliclyActive =
+              offer.effective_status === "active" && offer.available_units > 0;
 
             return (
               <tr
                 key={offer.id}
-                className="transition hover:bg-stone-50/70 dark:hover:bg-stone-800/30"
+                data-offer-id={offer.id}
+                className={cn(
+                  "transition hover:bg-stone-50/70 dark:hover:bg-stone-800/30",
+                  highlightedId === offer.id &&
+                    "bg-brand-50/40 ring-2 ring-inset ring-brand-500 dark:bg-brand-500/10",
+                )}
               >
                 <td className="table-td">
                   <div className="flex items-center gap-3">
@@ -123,13 +134,24 @@ export function OffersTable({
                       className="h-11 w-11 shrink-0 rounded-xl"
                     />
                     <div className="min-w-0">
-                      <Link
-                        to={`/ofertas/${offer.public_id}`}
-                        target="_blank"
-                        className="line-clamp-1 font-medium text-stone-800 hover:text-brand-700 dark:text-stone-100 dark:hover:text-brand-400"
-                      >
-                        {offer.title}
-                      </Link>
+                      {isPubliclyActive ? (
+                        <Link
+                          to={`/ofertas/${offer.public_id}`}
+                          target="_blank"
+                          className="line-clamp-1 font-medium text-stone-800 hover:text-brand-700 dark:text-stone-100 dark:hover:text-brand-400"
+                        >
+                          {offer.title}
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onInactiveLink(offer)}
+                          title="Esta oferta ya no está activa en la tienda pública"
+                          className="line-clamp-1 text-left font-medium text-stone-800 dark:text-stone-100"
+                        >
+                          {offer.title}
+                        </button>
+                      )}
                       <p className="mt-0.5 text-[11px] text-stone-400 dark:text-stone-500">
                         {offer.category} · {offer.public_id}
                       </p>
@@ -271,10 +293,12 @@ export function OffersCards({
   onActivate,
   onClose,
   onQuickPause,
+  onInactiveLink,
   canDiscount,
   canQuickPause,
   discountingId,
   quickPausingId,
+  highlightedId,
 }: OffersTableProps) {
   const handlers: Record<OfferActionKey, (offer: Offer) => void> = {
     edit: onEdit,
@@ -297,7 +321,15 @@ export function OffersCards({
         });
 
         return (
-          <div key={offer.id} className="p-4">
+          <div
+            key={offer.id}
+            data-offer-id={offer.id}
+            className={cn(
+              "p-4",
+              highlightedId === offer.id &&
+                "bg-brand-50/40 ring-2 ring-inset ring-brand-500 dark:bg-brand-500/10",
+            )}
+          >
             <div className="flex gap-3">
               <ProductImage
                 src={offer.image_url}
@@ -306,13 +338,24 @@ export function OffersCards({
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
-                  <Link
-                    to={`/ofertas/${offer.public_id}`}
-                    target="_blank"
-                    className="line-clamp-2 text-sm font-semibold text-stone-800 dark:text-stone-100"
-                  >
-                    {offer.title}
-                  </Link>
+                  {offer.effective_status === "active" && offer.available_units > 0 ? (
+                    <Link
+                      to={`/ofertas/${offer.public_id}`}
+                      target="_blank"
+                      className="line-clamp-2 text-sm font-semibold text-stone-800 dark:text-stone-100"
+                    >
+                      {offer.title}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onInactiveLink(offer)}
+                      title="Esta oferta ya no está activa en la tienda pública"
+                      className="line-clamp-2 text-left text-sm font-semibold text-stone-800 dark:text-stone-100"
+                    >
+                      {offer.title}
+                    </button>
+                  )}
                   <OfferStatusBadge status={offer.effective_status} />
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-[11px] text-stone-500 dark:text-stone-400">

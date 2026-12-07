@@ -164,6 +164,17 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
     );
   }
 
+  if (unavailable) {
+    return (
+      <div className="surface p-5">
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400"><Clock3 className="h-5 w-5" /></div>
+        <h3 className="mt-3 font-display text-lg font-semibold">{countdown.expired || offer.status === "expired" ? "Oferta vencida" : "Oferta agotada"}</h3>
+        <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">{countdown.expired || offer.status === "expired" ? "Esta oferta ya venció. Explora otras ofertas activas." : "Las unidades disponibles ya fueron apartadas por otros clientes. Explora otras ofertas activas."}</p>
+        <Link to="/ofertas" className="mt-4 block"><Button variant="outline" className="w-full">Ver otras ofertas</Button></Link>
+      </div>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <div className="surface p-5">
@@ -173,17 +184,6 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
           <Link to="/cliente/registro"><Button className="w-full">Crear cuenta gratis</Button></Link>
           <Link to="/cliente/login"><Button variant="outline" className="w-full">Ya tengo cuenta</Button></Link>
         </div>
-      </div>
-    );
-  }
-
-  if (unavailable) {
-    return (
-      <div className="surface p-5">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400"><Clock3 className="h-5 w-5" /></div>
-        <h3 className="mt-3 font-display text-lg font-semibold">{offer.status === "expired" ? "Oferta vencida" : offer.status === "sold_out" || offer.available_units <= 0 ? "Oferta apartada" : "Sin unidades disponibles"}</h3>
-        <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">{offer.status === "expired" ? "Esta oferta ya venció. Explora otras ofertas activas." : "Las unidades disponibles ya fueron apartadas por otros clientes. Explora otras ofertas activas."}</p>
-        <Link to="/ofertas" className="mt-4 block"><Button variant="outline" className="w-full">Ver otras ofertas</Button></Link>
       </div>
     );
   }

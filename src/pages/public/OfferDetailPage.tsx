@@ -47,10 +47,15 @@ import { toast } from "sonner";
 
 export function OfferDetailPage() {
   const { publicId = "" } = useParams();
-  const { business } = useAuth();
+  const { business, loading: authLoading } = useAuth();
+  // Espera a que la sesión termine de cargar para no consultar con `demo=false`
+  // antes de saber si el comercio autenticado es demo.
   const offerQuery = useApi(
-    () => publicService.offer(publicId, { demo: IS_DEMO_MODE || Boolean(business?.is_demo) }),
-    [publicId, business?.is_demo],
+    () =>
+      authLoading
+        ? null
+        : publicService.offer(publicId, { demo: IS_DEMO_MODE || Boolean(business?.is_demo) }),
+    [publicId, authLoading, business?.is_demo],
   );
   const [fav, setFav] = useState(false);
   const [zoom, setZoom] = useState(false);
@@ -131,6 +136,8 @@ export function OfferDetailPage() {
   const off = discount(offer.price_cents, offer.original_price_cents);
   const shareUrl = absoluteOfferUrl(offer.public_id);
   const isLow = offer.available_units > 0 && offer.available_units <= 3;
+  const isExpired = offer.status === "expired" || countdown.expired;
+  const unavailable = isExpired || offer.status !== "active" || offer.available_units <= 0;
   const hours = getBusinessHoursStatus(offer.business.opens_at, offer.business.closes_at);
   const schedule = formatBusinessHours(offer.business.opens_at, offer.business.closes_at);
 
@@ -215,10 +222,14 @@ export function OfferDetailPage() {
               {offer.title}
             </h1>
 
-            {(countdown.expired || offer.status !== "active" || offer.available_units <= 0) && (
+            {unavailable && (
               <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
-                <p className="text-sm font-semibold">{countdown.expired || offer.status === "expired" ? "Este producto ya caducó" : "Este producto ya no está disponible"}</p>
-                <p className="mt-0.5 text-xs opacity-90">{countdown.expired || offer.status === "expired" ? "La oferta venció y ya no se puede apartar. Puedes explorar otras ofertas disponibles." : "Por el momento no hay unidades disponibles para apartar."}</p>
+                <p className="text-sm font-semibold">{isExpired ? "Oferta vencida" : "Oferta agotada"}</p>
+                <p className="mt-0.5 text-xs opacity-90">
+                  {isExpired
+                    ? "La oferta venció y ya no se puede apartar. Puedes explorar otras ofertas disponibles."
+                    : "Ya no quedan unidades disponibles para apartar. Puedes explorar otras ofertas."}
+                </p>
               </div>
             )}
 
@@ -387,7 +398,28 @@ export function OfferDetailPage() {
               </p>
             </div>
           )}
-          <ReservationForm offer={offer} />
+          {unavailable ? (
+            <div className="surface p-5">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400">
+                <PackageX className="h-5 w-5" />
+              </div>
+              <h3 className="mt-3 font-display text-lg font-semibold">
+                {isExpired ? "Oferta vencida" : "Oferta agotada"}
+              </h3>
+              <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+                {isExpired
+                  ? "Esta oferta ya venció y no acepta apartados. Explora otras ofertas activas."
+                  : "Ya no quedan unidades disponibles para apartar. Explora otras ofertas activas."}
+              </p>
+              <Link to="/ofertas" className="mt-4 block">
+                <Button variant="outline" className="w-full">
+                  Ver otras ofertas
+                </Button>
+              </Link>
+            </div>
+          ) : (
+            <ReservationForm offer={offer} />
+          )}
           <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-stone-200 bg-white p-4 text-[11px] leading-relaxed text-stone-500 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-400">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" />
             <p>
