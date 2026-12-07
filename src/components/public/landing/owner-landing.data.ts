@@ -4,10 +4,39 @@ import {
   Camera,
   Clock3,
   Link2,
+  Mail,
+  MapPin,
   Share2,
   ShoppingBasket,
   Store,
+  type LucideIcon,
 } from "lucide-react";
+
+export interface OwnerContactDetail {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  href?: string;
+}
+
+export const ownerContactDetails: OwnerContactDetail[] = [
+  {
+    icon: Mail,
+    label: "Correo",
+    value: "hola@baaux.app",
+    href: "mailto:hola@baaux.app",
+  },
+  {
+    icon: MapPin,
+    label: "Ubicación",
+    value: "Mérida, Yucatán",
+  },
+  {
+    icon: Clock3,
+    label: "Horario",
+    value: "Lun–Sáb · 9:00–19:00",
+  },
+];
 
 export const ownerSteps: LandingItem[] = [
   {

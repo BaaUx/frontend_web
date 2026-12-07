@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/Button";
+import { BackButton } from "@/components/ui/BackButton";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Logo } from "@/components/ui/Logo";
@@ -67,9 +68,12 @@ export function CustomerRegisterPage() {
         </div>
       </div>
       <div className="flex flex-col px-5 py-8 sm:px-10 lg:px-14">
-        <Link to="/" aria-label="baaUx">
-          <Logo />
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link to="/" aria-label="baaUx">
+            <Logo />
+          </Link>
+          <BackButton fallback="/" />
+        </div>
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
           <h1 className="font-display text-3xl font-extrabold tracking-tight">Crea tu cuenta de cliente</h1>
           <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">

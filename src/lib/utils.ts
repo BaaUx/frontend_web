@@ -2,10 +2,41 @@ import { clsx, type ClassValue } from "clsx";
 import { format, formatDistanceToNowStrict, isToday, isTomorrow } from "date-fns";
 import { es } from "date-fns/locale";
 import { twMerge } from "tailwind-merge";
-import { ApiError } from "@/lib/api";
+import { ApiError, apiOrigin } from "@/lib/api";
 
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
+}
+
+/**
+ * Desplaza a una sección sin tocar el historial del navegador.
+ * Las landings renderizan móvil y escritorio a la vez, así que prioriza el ancla visible.
+ */
+export function scrollToSection(id: string, behavior: ScrollBehavior = "smooth"): boolean {
+  if (id === "inicio") {
+    window.scrollTo({ top: 0, behavior });
+    return true;
+  }
+  const candidates = Array.from(document.querySelectorAll<HTMLElement>(`[id="${id}"]`));
+  const element =
+    candidates.find((candidate) => candidate.getClientRects().length > 0) ?? candidates[0];
+  if (!element) return false;
+  element.scrollIntoView({ behavior, block: "start" });
+  return true;
+}
+
+/**
+ * Resuelve archivos servidos por el backend (`/uploads/...`).
+ * En producción el frontend vive en Vercel y la API en Render, así que hay que
+ * anteponer `VITE_API_URL`; las rutas locales (`/images/...`, `/demo/...`),
+ * `http(s)://`, `data:` y `blob:` quedan intactas.
+ */
+export function resolveMediaUrl(url?: string | null): string | null {
+  if (!url) return null;
+  if (!url.startsWith("/uploads/") && !url.startsWith("uploads/")) return url;
+  const base = apiOrigin().replace(/\/+$/, "");
+  if (!base) return url;
+  return `${base}/${url.replace(/^\/+/, "")}`;
 }
 
 const moneyFormatter = new Intl.NumberFormat("es-MX", {

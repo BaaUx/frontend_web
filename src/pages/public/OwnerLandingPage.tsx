@@ -1,4 +1,5 @@
 import { CommercialSection } from "@/components/public/CommercialSection";
+import { MobileOwnerHome } from "@/components/public/MobileOwnerHome";
 import { OwnerFaqContactSection } from "@/components/public/landing/OwnerFaqContactSection";
 import { OwnerFinalCtaSection } from "@/components/public/landing/OwnerFinalCtaSection";
 import { OwnerHeroSection } from "@/components/public/landing/OwnerHeroSection";
@@ -18,7 +19,8 @@ export function OwnerLandingPage() {
   const { isAuthenticated, login } = useAuth();
   const navigate = useNavigate();
   const [demoLoading, setDemoLoading] = useState(false);
-  const offers = useApi(() => publicService.offers({ page_size: 3 }), []);
+  // Una sola consulta: móvil muestra 4 ofertas y escritorio las primeras 3.
+  const offers = useApi(() => publicService.offers({ page_size: 4 }), []);
 
   const tryDemo = async () => {
     if (isAuthenticated) {
@@ -38,25 +40,39 @@ export function OwnerLandingPage() {
   };
 
   return (
-    <div className="overflow-hidden" id="inicio">
-      <OwnerHeroSection
-        isAuthenticated={isAuthenticated}
-        demoLoading={demoLoading}
-        onTryDemo={() => void tryDemo()}
-      />
-      <OwnerProblemStepsSection />
-      <OwnerLiveOffersSection
-        loading={offers.loading}
-        offers={offers.data?.items}
-        error={offers.error}
-      />
-      <OwnerValueSplitSection />
-      <CommercialSection />
-      <OwnerFaqContactSection />
-      <OwnerFinalCtaSection
-        demoLoading={demoLoading}
-        onTryDemo={() => void tryDemo()}
-      />
+    <div className="overflow-x-clip">
+      <div className="md:hidden">
+        <MobileOwnerHome
+          demoLoading={demoLoading}
+          onTryDemo={() => void tryDemo()}
+          offersLoading={offers.loading}
+          offers={offers.data?.items}
+          offersError={offers.error}
+        />
+      </div>
+
+      <div className="hidden md:block" id="inicio">
+        <OwnerHeroSection
+          isAuthenticated={isAuthenticated}
+          demoLoading={demoLoading}
+          onTryDemo={() => void tryDemo()}
+        />
+        <OwnerProblemStepsSection />
+        <OwnerLiveOffersSection
+          loading={offers.loading}
+          offers={offers.data?.items.slice(0, 3)}
+          error={offers.error}
+        />
+        <OwnerValueSplitSection />
+        <div id="planes">
+          <CommercialSection />
+        </div>
+        <OwnerFaqContactSection />
+        <OwnerFinalCtaSection
+          demoLoading={demoLoading}
+          onTryDemo={() => void tryDemo()}
+        />
+      </div>
     </div>
   );
 }

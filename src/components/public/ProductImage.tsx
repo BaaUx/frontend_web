@@ -1,6 +1,6 @@
-import { cn } from "@/lib/utils";
+import { cn, resolveMediaUrl } from "@/lib/utils";
 import { ImageOff } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface ProductImageProps {
   src: string | null;
@@ -11,7 +11,9 @@ interface ProductImageProps {
 
 export function ProductImage({ src, alt, className, imgClassName }: ProductImageProps) {
   const [failed, setFailed] = useState(false);
-  const showFallback = !src || failed;
+  useEffect(() => setFailed(false), [src]);
+  const resolvedSrc = resolveMediaUrl(src);
+  const showFallback = !resolvedSrc || failed;
 
   return (
     <div className={cn("relative overflow-hidden bg-gradient-to-br from-brand-100 via-lime-50 to-amber-50 dark:from-stone-800 dark:via-stone-800 dark:to-stone-900", className)}>
@@ -23,7 +25,7 @@ export function ProductImage({ src, alt, className, imgClassName }: ProductImage
         </div>
       ) : (
         <img
-          src={src}
+          src={resolvedSrc ?? undefined}
           alt={alt}
           loading="lazy"
           onError={() => setFailed(true)}

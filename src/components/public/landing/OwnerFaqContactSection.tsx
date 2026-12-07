@@ -1,27 +1,8 @@
 import { Badge } from "@/components/ui/Badge";
 import { motion, useReducedMotion } from "framer-motion";
-import { Clock3, Mail, MapPin, Plus } from "lucide-react";
-import { ownerFaqs } from "./owner-landing.data";
+import { Plus } from "lucide-react";
+import { ownerContactDetails, ownerFaqs } from "./owner-landing.data";
 import { fadeUp, stagger } from "./landing.motion";
-
-const contactDetails = [
-  {
-    icon: Mail,
-    label: "Correo",
-    value: "hola@baaux.app",
-    href: "mailto:hola@baaux.app",
-  },
-  {
-    icon: MapPin,
-    label: "Ubicación",
-    value: "Mérida, Yucatán",
-  },
-  {
-    icon: Clock3,
-    label: "Horario",
-    value: "Lun–Sáb · 9:00–19:00",
-  },
-];
 
 export function OwnerFaqContactSection() {
   const reduceMotion = useReducedMotion();
@@ -50,7 +31,7 @@ export function OwnerFaqContactSection() {
             </p>
 
             <div className="mt-6 grid gap-3">
-              {contactDetails.map((item) => {
+              {ownerContactDetails.map((item) => {
                 const content = (
                   <>
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
@@ -71,6 +52,7 @@ export function OwnerFaqContactSection() {
                   <a
                     key={item.label}
                     href={item.href}
+                    rel="noopener noreferrer"
                     className="flex items-center gap-3 rounded-2xl border border-stone-200/80 bg-white p-3.5 shadow-sm transition hover:border-brand-200 dark:border-stone-800 dark:bg-stone-900/80 dark:hover:border-brand-800"
                   >
                     {content}

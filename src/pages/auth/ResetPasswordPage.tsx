@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/Button";
+import { BackButton } from "@/components/ui/BackButton";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { http } from "@/lib/api";
@@ -14,7 +15,13 @@ export function ResetPasswordPage() {
   const [busy, setBusy] = useState(false);
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16">
+    <div className="mx-auto max-w-md px-4 py-8">
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <BackButton fallback="/cliente/login" />
+        <Link to="/" className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+          Ir al inicio
+        </Link>
+      </div>
       <h1 className="font-display text-2xl font-extrabold">Recuperar contraseña</h1>
       <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">Solicita un token con tu correo y úsalo para elegir una nueva contraseña.</p>
       <div className="mt-6 space-y-4">

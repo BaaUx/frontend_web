@@ -2,9 +2,9 @@ import { Logo } from "@/components/ui/Logo";
 import { useAuth } from "@/context/AuthContext";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useTheme } from "@/context/ThemeContext";
-import { cn } from "@/lib/utils";
+import { cn, scrollToSection } from "@/lib/utils";
 import { ArrowRight, Award, Bell, LogOut, Moon, Store, Sun, UserRound } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 
@@ -111,8 +111,7 @@ export function PublicNavbar() {
     observer.observe(topMarker);
     ids.forEach((id) => {
       if (id === "inicio") return;
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
+      document.querySelectorAll<HTMLElement>(`[id="${id}"]`).forEach((el) => observer.observe(el));
     });
     return () => {
       observer.disconnect();
@@ -123,15 +122,13 @@ export function PublicNavbar() {
   const isLinkActive = (link: NavLink) => link.id === activeId;
   const isCommerceActive = location.pathname.startsWith("/comercios");
 
-  const handleNavClick = (link: NavLink) => {
-    if (link.hash && location.pathname === (isBusinessContext ? "/comercios" : "/")) {
-      const id = link.hash.replace("#", "");
-      if (id === "inicio") {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      } else {
-        document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-      }
-    }
+  const handleNavClick = (event: MouseEvent<HTMLAnchorElement>, link: NavLink) => {
+    if (!link.hash) return;
+    // Solo intercepta anclas de la misma landing: evita apilar entradas de historial.
+    if (location.pathname !== (isBusinessContext ? "/comercios" : "/")) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    scrollToSection(link.hash.replace(/^#/, ""));
   };
 
   useEffect(() => { setNotifOpen(false); }, [location.pathname]);
@@ -153,7 +150,7 @@ export function PublicNavbar() {
                   key={link.label}
                   to={link.to}
                   state={link.state}
-                  onClick={() => handleNavClick(link)}
+                  onClick={(event) => handleNavClick(event, link)}
                   className={cn(
                     "group relative rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200",
                     active

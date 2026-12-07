@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { ReservationStatusBadge } from "@/components/ui/StatusBadge";
 import { useDocumentTitle } from "@/hooks/useApi";
 import { RESERVATION_RULES } from "@/lib/business-hours";
-import { errorMessage, money, pickupLabel } from "@/lib/utils";
+import { errorMessage, money, pickupLabel, resolveMediaUrl } from "@/lib/utils";
 import { reservationsService } from "@/services/reservations.service";
 import type { Reservation } from "@/types";
 import { Camera, CheckCircle2, Clock3, PackageCheck, Search, ShieldCheck, XCircle } from "lucide-react";
@@ -209,7 +209,7 @@ export function ValidatePage() {
                 return (
                   <div key={r.id} className="rounded-xl border border-stone-200 p-4 dark:border-stone-700">
                     <div className="flex flex-col gap-4 sm:flex-row">
-                      <img src={r.offer.image_url || "/placeholder-offer.svg"} alt="" className="h-24 w-24 rounded-xl object-cover bg-stone-100 dark:bg-stone-800" />
+                      <img src={resolveMediaUrl(r.offer.image_url) ?? "/placeholder-offer.svg"} alt="" className="h-24 w-24 rounded-xl object-cover bg-stone-100 dark:bg-stone-800" />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>

@@ -154,7 +154,7 @@ export function ReservationForm({ offer }: { offer: OfferPublic }) {
               <Copy className="h-4 w-4" /> Copiar código
             </Button>
             {offer.business.whatsapp && (
-              <a href={whatsappLink(offer.business.whatsapp, `Hola ${offer.business.name}, aparté ${success.quantity} de "${offer.title}" con el código ${success.code}. Voy a recogerlo.`)} target="_blank" rel="noreferrer">
+              <a href={whatsappLink(offer.business.whatsapp, `Hola ${offer.business.name}, aparté ${success.quantity} de "${offer.title}" con el código ${success.code}. Voy a recogerlo.`)} target="_blank" rel="noopener noreferrer">
                 <Button variant="ghost" className="w-full gap-2 text-emerald-700 dark:text-emerald-400"><MessageCircle className="h-4 w-4" /> Avisar por WhatsApp</Button>
               </a>
             )}

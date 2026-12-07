@@ -6,6 +6,7 @@ import {
   formatDateTime,
   mapsLink,
   money,
+  resolveMediaUrl,
 } from "@/lib/utils";
 import type { Business, Offer } from "@/types";
 import { toPng } from "html-to-image";
@@ -138,7 +139,7 @@ export function FlyerModal({ open, offer, business, onClose }: FlyerModalProps) 
 
             <div className="relative aspect-[4/3] w-full bg-gradient-to-br from-stone-100 to-stone-200">
               {offer.image_url ? (
-                <img src={offer.image_url} alt="" className="h-full w-full object-cover" />
+                <img src={resolveMediaUrl(offer.image_url) ?? offer.image_url} alt="" className="h-full w-full object-cover" />
               ) : (
                 <div className="flex h-full items-center justify-center text-stone-400">
                   <LogoMark className="h-16 w-16" />

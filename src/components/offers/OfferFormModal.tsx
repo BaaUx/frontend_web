@@ -5,7 +5,7 @@ import { Modal } from "@/components/ui/Modal";
 import { useAuth } from "@/context/AuthContext";
 import { CATEGORIES } from "@/lib/constants";
 import { downscaleImage } from "@/lib/image-upload";
-import { cn, errorMessage, money } from "@/lib/utils";
+import { cn, errorMessage, money, resolveMediaUrl } from "@/lib/utils";
 import { offersService, uploadsService } from "@/services/offers.service";
 import { branchService } from "@/services/saas.service";
 import type { Offer } from "@/types";
@@ -346,27 +346,34 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("La imagen supera el límite de 5 MB.");
+    if (business?.is_demo) {
+      toast.error("En modo demostración no se pueden subir fotos nuevas");
       return;
     }
-    const prepared = await downscaleImage(file);
+
+    // Vista previa inmediata con el archivo original, antes de comprimir o subir.
+    updatePreview(file);
     setUploading(true);
-    updatePreview(prepared);
     try {
+      const prepared = await downscaleImage(file);
+      if (prepared.size > 5 * 1024 * 1024) {
+        throw new Error("La imagen comprimida supera el límite de 5 MB. Intenta con otra foto.");
+      }
+      // Se reemplaza por la vista previa del archivo ya procesado (sigue siendo local).
+      updatePreview(prepared);
       const result = await uploadsService.image(prepared);
       setImageUrl(result.url);
       setImageFile(prepared);
       toast.success("Imagen lista");
     } catch (error) {
+      updatePreview(null);
       toast.error(errorMessage(error));
     } finally {
       setUploading(false);
-      updatePreview(null);
     }
   };
 
-  const displayImage = previewUrl ?? imageUrl;
+  const displayImage = previewUrl ?? resolveMediaUrl(imageUrl);
   const expiresDay = watch("expires_day");
   const expiresTime = watch("expires_at");
   const stockValue = watch("stock");
@@ -412,7 +419,8 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
     const requestId = ++aiRequestRef.current;
     setGeneratingDraft(true);
     try {
-      const image = imageFile ? await downscaleImage(imageFile) : undefined;
+      // `imageFile` ya viene comprimido a JPEG por `handleFile`.
+      const image = imageFile ?? undefined;
       const draft = await offersService.aiDraft({ prompt: prompt || undefined, image });
       if (requestId !== aiRequestRef.current) return;
       setValue("title", draft.title, { shouldValidate: true });
@@ -628,7 +636,11 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={(event) => void handleFile(event.target.files?.[0])}
+              onChange={(event) => {
+                const selected = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                void handleFile(selected);
+              }}
             />
             <input
               ref={cameraRef}
@@ -636,7 +648,11 @@ export function OfferFormModal({ open, offer, onClose, onSaved }: OfferFormModal
               accept="image/*"
               capture="environment"
               className="hidden"
-              onChange={(event) => void handleFile(event.target.files?.[0])}
+              onChange={(event) => {
+                const selected = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                void handleFile(selected);
+              }}
             />
 
             <div className="overflow-hidden rounded-2xl border border-stone-200 dark:border-stone-700">

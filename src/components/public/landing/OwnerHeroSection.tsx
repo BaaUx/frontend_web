@@ -241,7 +241,7 @@ export function OwnerHeroSection({
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(`Mira esta oferta de Puesto La Huerta: ${publicOfferUrl}`)}`}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 transition hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300"
               >
                 <Share2 className="h-3 w-3" /> Compartir enlace

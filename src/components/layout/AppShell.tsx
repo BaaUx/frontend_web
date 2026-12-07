@@ -4,7 +4,7 @@ import { NotificationToggle } from "@/components/pwa/NotificationToggle";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { playNotificationSound, primeNotificationSound } from "@/lib/notification-sound";
-import { cn } from "@/lib/utils";
+import { cn, resolveMediaUrl } from "@/lib/utils";
 import {
   BarChart3,
   Bell,
@@ -104,12 +104,15 @@ export function AppShell() {
     };
   }, []);
 
-  const handleLogout = () => {
+  const performLogout = (redirectTo: string) => {
     if (loggingOut) return;
     setLoggingOut(true);
     logout();
-    navigate("/", { replace: true });
+    navigate(redirectTo, { replace: true });
   };
+
+  const handleLogout = () => performLogout("/");
+  const handleDemoExit = () => performLogout("/comercios");
 
   const sidebar = (
     <div className="flex h-full flex-col">
@@ -128,18 +131,21 @@ export function AppShell() {
       </div>
 
       <div className="px-4 pb-2 pt-3">
-        <Link
-          to={business?.is_demo ? "#" : "/app/ofertas?nueva=1"}
-          aria-disabled={business?.is_demo}
-          className={cn(
-            "flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition",
-            business?.is_demo
-              ? "cursor-not-allowed bg-stone-200 text-stone-500 dark:bg-stone-800 dark:text-stone-400"
-              : "bg-brand-600 text-white shadow-sm hover:bg-brand-700",
-          )}
-        >
-          <Plus className="h-4 w-4" /> {business?.is_demo ? "Solo lectura · Demo" : "Nueva oferta"}
-        </Link>
+        {business?.is_demo ? (
+          <div
+            aria-disabled="true"
+            className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-stone-200 px-4 py-2.5 text-sm font-semibold text-stone-500 dark:bg-stone-800 dark:text-stone-400"
+          >
+            <Plus className="h-4 w-4" /> Solo lectura · Demo
+          </div>
+        ) : (
+          <Link
+            to="/app/ofertas?nueva=1"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+          >
+            <Plus className="h-4 w-4" /> Nueva oferta
+          </Link>
+        )}
       </div>
 
       <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-3">
@@ -179,7 +185,7 @@ export function AppShell() {
             <div className="flex items-center gap-2.5">
               {business.logo_url ? (
                 <img
-                  src={business.logo_url}
+                  src={resolveMediaUrl(business.logo_url) ?? business.logo_url}
                   alt=""
                   className="h-9 w-9 rounded-lg border border-stone-200 object-cover dark:border-stone-700"
                 />
@@ -198,6 +204,7 @@ export function AppShell() {
             <Link
               to={`/tienda/${business.slug}`}
               target="_blank"
+              rel="noopener noreferrer"
               className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300"
             >
               Ver mi página pública <ExternalLink className="h-3 w-3" />
@@ -258,7 +265,7 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <Link to="/ofertas" target="_blank" className="hidden sm:block">
+            <Link to="/ofertas" target="_blank" rel="noopener noreferrer" className="hidden sm:block">
               <Button variant="ghost" size="sm" className="gap-1.5">
                 <Store className="h-4 w-4" /> Catálogo
               </Button>
@@ -300,6 +307,7 @@ export function AppShell() {
                   <Link
                     to={`/tienda/${business.slug}`}
                     target="_blank"
+                    rel="noopener noreferrer"
                     className="flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
                   >
                     <ExternalLink className="h-4 w-4" /> Mi página pública
@@ -330,9 +338,20 @@ export function AppShell() {
 
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           {business?.is_demo && (
-            <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-              Modo demostración · solo lectura. Puedes explorar los módulos con datos de ejemplo. Para crear u operar, contrata baaUx.
-              {business.demo_expires_at && ` La demo vence el ${new Date(business.demo_expires_at).toLocaleDateString()}.`}
+            <div className="mb-5 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 sm:flex-row sm:items-center sm:justify-between">
+              <p>
+                Modo demostración · solo lectura. Puedes explorar los módulos con datos de ejemplo.
+                Para crear u operar, contrata baaUx.
+                {business.demo_expires_at && ` La demo vence el ${new Date(business.demo_expires_at).toLocaleDateString()}.`}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0 gap-1.5 rounded-full"
+                onClick={handleDemoExit}
+              >
+                <LogOut className="h-4 w-4" /> Salir de demo
+              </Button>
             </div>
           )}
           <Suspense fallback={<PageLoader />}>

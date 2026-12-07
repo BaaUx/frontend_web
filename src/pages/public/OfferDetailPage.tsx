@@ -19,6 +19,7 @@ import {
   formatDateTime,
   mapsLink,
   money,
+  resolveMediaUrl,
   whatsappLink,
 } from "@/lib/utils";
 import { publicService } from "@/services/public.service";
@@ -287,7 +288,7 @@ export function OfferDetailPage() {
               <div className="flex items-start gap-3">
                 {offer.business.logo_url ? (
                   <img
-                    src={offer.business.logo_url}
+                    src={resolveMediaUrl(offer.business.logo_url) ?? offer.business.logo_url}
                     alt=""
                     className="h-12 w-12 rounded-xl border border-stone-200 object-cover dark:border-stone-700"
                   />
@@ -401,7 +402,7 @@ export function OfferDetailPage() {
             <X className="h-5 w-5" />
           </button>
           <img
-            src={offer.image_url}
+            src={resolveMediaUrl(offer.image_url) ?? offer.image_url}
             alt={offer.title}
             onClick={(event) => event.stopPropagation()}
             className="max-h-[90vh] max-w-full rounded-2xl object-contain shadow-2xl"

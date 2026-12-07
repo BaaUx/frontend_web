@@ -11,7 +11,7 @@ import {
   formatBusinessHours,
   getBusinessHoursStatus,
 } from "@/lib/business-hours";
-import { mapsLink, whatsappLink } from "@/lib/utils";
+import { mapsLink, resolveMediaUrl, whatsappLink } from "@/lib/utils";
 import { publicService } from "@/services/public.service";
 import { Clock3, MapPin, MessageCircle, PackageSearch, Store } from "lucide-react";
 import { useState } from "react";
@@ -79,7 +79,7 @@ export function BusinessPage() {
             <div className="-mt-10 flex items-end">
               {business.logo_url ? (
                 <img
-                  src={business.logo_url}
+                  src={resolveMediaUrl(business.logo_url) ?? business.logo_url}
                   alt=""
                   className="h-20 w-20 rounded-2xl border-4 border-white object-cover shadow-sm dark:border-stone-900"
                 />

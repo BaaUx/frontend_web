@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/Button";
+import { BackButton } from "@/components/ui/BackButton";
 import { Field } from "@/components/ui/Field";
 import { Input, Select } from "@/components/ui/Input";
 import { Logo } from "@/components/ui/Logo";
@@ -8,7 +9,7 @@ import { BUSINESS_CATEGORIES, COLONIES } from "@/lib/constants";
 import { errorMessage } from "@/lib/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -40,9 +41,15 @@ type FormValues = z.infer<typeof schema>;
 
 export function RegisterPage() {
   useDocumentTitle("Crear cuenta");
-  const { register: registerAccount, isAuthenticated } = useAuth();
+  const { register: registerAccount, isAuthenticated, business, logout } = useAuth();
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
+  const demoSession = Boolean(business?.is_demo);
+
+  // Una sesión demo no debe encerrar al usuario en /app al intentar registrarse.
+  useEffect(() => {
+    if (isAuthenticated && demoSession) logout();
+  }, [isAuthenticated, demoSession, logout]);
 
   const {
     register,
@@ -62,7 +69,7 @@ export function RegisterPage() {
     },
   });
 
-  if (isAuthenticated) return <Navigate to="/app" replace />;
+  if (isAuthenticated && !demoSession) return <Navigate to="/app" replace />;
 
   const onSubmit = async (values: FormValues) => {
     setSubmitting(true);
@@ -113,9 +120,12 @@ export function RegisterPage() {
       </div>
 
       <div className="flex flex-col px-5 py-8 sm:px-10 lg:px-14">
-        <Link to="/" aria-label="Volver a baaUx">
-          <Logo />
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link to="/" aria-label="Volver a baaUx">
+            <Logo />
+          </Link>
+          <BackButton fallback="/comercios" />
+        </div>
 
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
           <h1 className="font-display text-3xl font-extrabold tracking-tight">Crea tu cuenta</h1>

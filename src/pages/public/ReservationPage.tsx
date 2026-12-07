@@ -12,7 +12,7 @@ import {
   getBusinessHoursStatus,
   PICKUP_TOLERANCE_TEXT,
 } from "@/lib/business-hours";
-import { formatDateTime, mapsLink, money, whatsappLink } from "@/lib/utils";
+import { formatDateTime, mapsLink, money, resolveMediaUrl, whatsappLink } from "@/lib/utils";
 import { publicService } from "@/services/public.service";
 import {
   ArrowLeft,
@@ -255,7 +255,7 @@ export function ReservationPage() {
         <div className="p-5">
           <div className="flex items-start gap-3">
             <img
-              src={reservation.offer.image_url ?? "/favicon.svg"}
+              src={resolveMediaUrl(reservation.offer.image_url) ?? "/favicon.svg"}
               alt=""
               className="h-16 w-16 rounded-xl object-cover"
             />

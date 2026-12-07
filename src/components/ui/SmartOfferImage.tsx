@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn, resolveMediaUrl } from "@/lib/utils";
 import { ImageOff } from "lucide-react";
 
 interface SmartOfferImageProps {
@@ -15,6 +15,7 @@ interface SmartOfferImageProps {
  * image is contained (never aggressively cropped).
  */
 export function SmartOfferImage({ src, alt, className, imgClassName }: SmartOfferImageProps) {
+  const resolvedSrc = resolveMediaUrl(src);
   return (
     <div
       className={cn(
@@ -23,10 +24,10 @@ export function SmartOfferImage({ src, alt, className, imgClassName }: SmartOffe
         className,
       )}
     >
-      {src ? (
+      {resolvedSrc ? (
         <>
           <img
-            src={src}
+            src={resolvedSrc}
             alt=""
             aria-hidden="true"
             className="absolute inset-0 -z-10 h-full w-full scale-110 object-cover opacity-35 blur-xl"
@@ -36,7 +37,7 @@ export function SmartOfferImage({ src, alt, className, imgClassName }: SmartOffe
             className="absolute inset-0 -z-10 bg-stone-50/20 dark:bg-stone-950/30"
           />
           <img
-            src={src}
+            src={resolvedSrc}
             alt={alt}
             loading="lazy"
             className={cn("relative z-10 h-full w-full object-contain", imgClassName)}
