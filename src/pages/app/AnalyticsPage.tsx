@@ -219,8 +219,7 @@ export function AnalyticsPage() {
                             className="h-9 w-9 shrink-0 rounded-lg"
                           />
                           <Link
-                            to={`/ofertas/${offer.public_id}`}
-                            target="_blank"
+                            to={`/app/ofertas?oferta=${encodeURIComponent(String(offer.id))}`}
                             className="line-clamp-1 max-w-[260px] font-medium text-stone-800 hover:text-brand-700 dark:text-stone-100 dark:hover:text-brand-400"
                           >
                             {offer.title}

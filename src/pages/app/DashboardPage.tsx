@@ -329,16 +329,18 @@ export function DashboardPage() {
                       </p>
                     </div>
                   </Link>
-                  <div className="mt-0.5 flex justify-end">
-                    <Link
-                      to={`/ofertas/${offer.public_id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] font-medium text-stone-500 transition hover:text-brand-700 dark:text-stone-400 dark:hover:text-brand-400"
-                    >
-                      <ExternalLink className="h-3 w-3" /> Ver en tienda
-                    </Link>
-                  </div>
+                  {offer.effective_status === "active" && offer.available_units > 0 && (
+                    <div className="mt-0.5 flex justify-end">
+                      <Link
+                        to={`/ofertas/${offer.public_id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] font-medium text-stone-500 transition hover:text-brand-700 dark:text-stone-400 dark:hover:text-brand-400"
+                      >
+                        <ExternalLink className="h-3 w-3" /> Ver en tienda
+                      </Link>
+                    </div>
+                  )}
                 </div>
               ))
             )}

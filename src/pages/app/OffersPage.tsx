@@ -1,5 +1,6 @@
 import { FlyerModal } from "@/components/offers/FlyerModal";
 import { OfferFormModal } from "@/components/offers/OfferFormModal";
+import { OfferInspectModal } from "@/components/offers/OfferInspectModal";
 import { OffersCards, OffersTable } from "@/components/offers/OffersTable";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -12,6 +13,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useApi, useDebounce, useDocumentTitle } from "@/hooks/useApi";
 import { absoluteOfferUrl, cn, errorMessage, money } from "@/lib/utils";
 import { offersService } from "@/services/offers.service";
+import { branchService } from "@/services/saas.service";
 import type { Offer } from "@/types";
 import { AlertTriangle, Plus, Search, Tag, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -70,8 +72,17 @@ export function OffersPage() {
   const [quickPausingId, setQuickPausingId] = useState<number | null>(null);
   const [highlightedOfferId, setHighlightedOfferId] = useState<number | null>(null);
   const [pinnedOffer, setPinnedOffer] = useState<Offer | null>(null);
+  const [inspectOffer, setInspectOffer] = useState<Offer | null>(null);
+  const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
   const discountLockRef = useRef(false);
   const quickPauseLockRef = useRef(false);
+
+  useEffect(() => {
+    branchService
+      .list()
+      .then((rows) => setBranches(rows))
+      .catch(() => setBranches([]));
+  }, []);
 
   const debouncedSearch = useDebounce(search, 350);
   const query = useApi(
@@ -196,11 +207,11 @@ export function OffersPage() {
     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener");
   };
 
-  const discountOne = async (offer: Offer) => {
-    if (business?.is_demo || discountLockRef.current) return;
+  const discountOne = async (offer: Offer): Promise<boolean> => {
+    if (business?.is_demo || discountLockRef.current) return false;
     if (offer.stock <= 0 || offer.available_units <= 0) {
       toast.error("Esta oferta ya no tiene unidades disponibles.");
-      return;
+      return false;
     }
     discountLockRef.current = true;
     setDiscountingId(offer.id);
@@ -208,8 +219,10 @@ export function OffersPage() {
       await offersService.update(offer.id, { stock: Math.max(0, offer.stock - 1) });
       toast.success("Descontamos 1 unidad del stock");
       query.reload();
+      return true;
     } catch (error) {
       toast.error(errorMessage(error));
+      return false;
     } finally {
       discountLockRef.current = false;
       setDiscountingId(null);
@@ -234,9 +247,31 @@ export function OffersPage() {
     }
   };
 
-  const showInactiveNotice = (offer: Offer) => {
-    setHighlightedOfferId(offer.id);
-    toast.info("Esta oferta ya no está activa en la tienda pública");
+  const openInspect = (offer: Offer) => setInspectOffer(offer);
+
+  const inspectEdit = (offer: Offer) => {
+    setInspectOffer(null);
+    openEdit(offer);
+  };
+
+  const inspectDiscount = async (offer: Offer) => {
+    if (await discountOne(offer)) setInspectOffer(null);
+  };
+
+  const inspectToggleStatus = (offer: Offer) => {
+    const action = offer.status === "active" ? "pause" : "activate";
+    setInspectOffer(null);
+    setConfirm({ offer, action });
+  };
+
+  const inspectFlyer = (offer: Offer) => {
+    setInspectOffer(null);
+    setFlyerOffer(offer);
+  };
+
+  const branchNameFor = (offer: Offer) => {
+    if (!offer.branch_id) return "Principal";
+    return branches.find((branch) => branch.id === offer.branch_id)?.name ?? "Sucursal asignada";
   };
 
   const visibleOffers = query.data
@@ -359,7 +394,7 @@ export function OffersPage() {
                 onActivate={(offer) => setConfirm({ offer, action: "activate" })}
                 onClose={(offer) => setConfirm({ offer, action: "close" })}
                 onQuickPause={(offer) => void quickPause(offer)}
-                onInactiveLink={showInactiveNotice}
+                onInspect={openInspect}
                 canDiscount={!business?.is_demo}
                 canQuickPause={!business?.is_demo}
                 discountingId={discountingId}
@@ -376,7 +411,7 @@ export function OffersPage() {
                 onActivate={(offer) => setConfirm({ offer, action: "activate" })}
                 onClose={(offer) => setConfirm({ offer, action: "close" })}
                 onQuickPause={(offer) => void quickPause(offer)}
-                onInactiveLink={showInactiveNotice}
+                onInspect={openInspect}
                 canDiscount={!business?.is_demo}
                 canQuickPause={!business?.is_demo}
                 discountingId={discountingId}
@@ -430,6 +465,18 @@ export function OffersPage() {
         offer={editing}
         onClose={() => setFormOpen(false)}
         onSaved={() => query.reload()}
+      />
+
+      <OfferInspectModal
+        offer={inspectOffer}
+        branchName={inspectOffer ? branchNameFor(inspectOffer) : ""}
+        isDemo={Boolean(business?.is_demo)}
+        discounting={inspectOffer ? discountingId === inspectOffer.id : false}
+        onClose={() => setInspectOffer(null)}
+        onEdit={inspectEdit}
+        onDiscount={(offer) => void inspectDiscount(offer)}
+        onToggleStatus={inspectToggleStatus}
+        onFlyer={inspectFlyer}
       />
 
       <FlyerModal

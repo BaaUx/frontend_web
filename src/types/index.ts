@@ -209,6 +209,7 @@ export interface TopOffer {
   available_units: number;
   stock: number;
   price_cents: number;
+  effective_status: OfferStatus;
 }
 
 export interface Dashboard {

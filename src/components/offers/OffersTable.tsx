@@ -19,7 +19,6 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import { Link } from "react-router-dom";
 
 type OfferActionKey =
   | "edit"
@@ -40,7 +39,7 @@ interface OffersTableProps {
   onActivate: (offer: Offer) => void;
   onClose: (offer: Offer) => void;
   onQuickPause: (offer: Offer) => void;
-  onInactiveLink: (offer: Offer) => void;
+  onInspect: (offer: Offer) => void;
   canDiscount: boolean;
   canQuickPause: boolean;
   discountingId: number | null;
@@ -72,7 +71,7 @@ export function OffersTable({
   onActivate,
   onClose,
   onQuickPause,
-  onInactiveLink,
+  onInspect,
   canDiscount,
   canQuickPause,
   discountingId,
@@ -113,8 +112,6 @@ export function OffersTable({
             });
             const discountDisabled = isDiscountDisabled(offer, canDiscount, discountingId);
             const discountBusy = discountingId === offer.id;
-            const isPubliclyActive =
-              offer.effective_status === "active" && offer.available_units > 0;
 
             return (
               <tr
@@ -134,24 +131,13 @@ export function OffersTable({
                       className="h-11 w-11 shrink-0 rounded-xl"
                     />
                     <div className="min-w-0">
-                      {isPubliclyActive ? (
-                        <Link
-                          to={`/ofertas/${offer.public_id}`}
-                          target="_blank"
-                          className="line-clamp-1 font-medium text-stone-800 hover:text-brand-700 dark:text-stone-100 dark:hover:text-brand-400"
-                        >
-                          {offer.title}
-                        </Link>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onInactiveLink(offer)}
-                          title="Esta oferta ya no está activa en la tienda pública"
-                          className="line-clamp-1 text-left font-medium text-stone-800 dark:text-stone-100"
-                        >
-                          {offer.title}
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => onInspect(offer)}
+                        className="line-clamp-1 text-left font-semibold text-stone-800 transition hover:text-brand-700 dark:text-stone-100 dark:hover:text-brand-400"
+                      >
+                        {offer.title}
+                      </button>
                       <p className="mt-0.5 text-[11px] text-stone-400 dark:text-stone-500">
                         {offer.category} · {offer.public_id}
                       </p>
@@ -293,7 +279,7 @@ export function OffersCards({
   onActivate,
   onClose,
   onQuickPause,
-  onInactiveLink,
+  onInspect,
   canDiscount,
   canQuickPause,
   discountingId,
@@ -338,24 +324,13 @@ export function OffersCards({
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
-                  {offer.effective_status === "active" && offer.available_units > 0 ? (
-                    <Link
-                      to={`/ofertas/${offer.public_id}`}
-                      target="_blank"
-                      className="line-clamp-2 text-sm font-semibold text-stone-800 dark:text-stone-100"
-                    >
-                      {offer.title}
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onInactiveLink(offer)}
-                      title="Esta oferta ya no está activa en la tienda pública"
-                      className="line-clamp-2 text-left text-sm font-semibold text-stone-800 dark:text-stone-100"
-                    >
-                      {offer.title}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => onInspect(offer)}
+                    className="line-clamp-2 text-left text-sm font-semibold text-stone-800 transition hover:text-brand-700 dark:text-stone-100 dark:hover:text-brand-400"
+                  >
+                    {offer.title}
+                  </button>
                   <OfferStatusBadge status={offer.effective_status} />
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-[11px] text-stone-500 dark:text-stone-400">
